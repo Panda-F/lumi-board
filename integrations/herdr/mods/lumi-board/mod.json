@@ -1,0 +1,13 @@
+{
+  "place": "right",
+  "size": 360,
+  "focusable": true,
+  "palette": [
+    {
+      "title": "Lumi Board: Toggle Kanban Overlay",
+      "command": "mod.open",
+      "args": { "name": "lumi-board" },
+      "words": "lumi kanban board todo verify trophy"
+    }
+  ]
+}

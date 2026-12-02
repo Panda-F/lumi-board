@@ -1,0 +1,22 @@
+name: Feature / Idea Spark
+description: Propose a new idea, agent connector, or Lumi interaction
+title: "[Spark]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: spark
+    attributes:
+      label: 💡 Raw Idea (想法)
+      description: What problem or delightful moment are you imagining?
+    validations:
+      required: true
+  - type: textarea
+    id: spec
+    attributes:
+      label: 🛠️ Proposed Technical Approach (Optional)
+      description: Any thoughts on how this fits into Lumi Core, MCP, Multica, or Herdr?
+  - type: textarea
+    id: verification
+    attributes:
+      label: 🔍 How Should We Verify It End-to-End?
+      description: What visual screenshot/video or check proves this feature works?

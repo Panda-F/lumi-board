@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.next/
+.turbo/
+out/
+
+# Local Lumi runtime & SQLite derived index
+.lumi/*.db
+.lumi/*.db-shm
+.lumi/*.db-wal
+.lumi/tmp/
+
+# Herdr auto-generated mod type stubs
+integrations/herdr/mods/*/*.d.ts
+integrations/herdr/mods/*/jsconfig.json
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Logs & Test artifacts
+*.log
+playwright-report/
+test-results/
+coverage/

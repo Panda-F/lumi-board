@@ -1,0 +1,34 @@
+name: Bug Report
+description: Report a bug in Lumi Studio, MCP/CLI agent sync, Multica bridge, or Herdr mod
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for helping Lumi catch a bug! 🕵️‍♀️🎀"
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Affected Surface
+      options:
+        - Lumi Studio (Web / Desktop)
+        - Local Core / Markdown-SQLite Sync
+        - Agent Integration (Codex / Claude Code / AGY / OpenClaw MCP & CLI)
+        - Herdr GPUI Mod / Layout
+        - Multica Sync Bridge
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Move card X from TODO to Verify...
+        2. Observe...
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots / Logs / Video
+      description: Paste screenshots, terminal output, or `layout.error` if in Herdr.

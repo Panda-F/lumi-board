@@ -1,0 +1,38 @@
+{
+  "name": "lumi-board",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-era personal creative & verification Kanban board — Apple-grade frosted precision × Meta Muse playful companion (Lumi 🎀), connected to Codex, Claude Code, Antigravity (AGY), OpenClaw, Multica, and Herdr.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Panda-F/lumi-board.git"
+  },
+  "homepage": "https://github.com/Panda-F/lumi-board#readme",
+  "bugs": {
+    "url": "https://github.com/Panda-F/lumi-board/issues"
+  },
+  "license": "MIT",
+  "author": "Arkana (Panda-F)",
+  "packageManager": "pnpm@10.0.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test",
+    "herdr:check": "herdr-app check integrations/herdr/mods/lumi-board"
+  },
+  "keywords": [
+    "ai-agent",
+    "kanban",
+    "mcp",
+    "codex",
+    "claude-code",
+    "antigravity",
+    "multica",
+    "herdr",
+    "gpui",
+    "local-first"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "id": "root",
+  "type": "row",
+  "window_blur": true,
+  "theme": { "light": "paper", "dark": "graphite" },
+  "divider": { "width": 1, "color": "border" },
+  "children": [
+    {
+      "id": "lumi-kanban",
+      "type": "block",
+      "size": { "weight": 3 },
+      "content": { "mod": "lumi-board" }
+    },
+    {
+      "id": "live-agent-stage",
+      "type": "column",
+      "size": { "weight": 2 },
+      "min": 320,
+      "divider": { "width": 1, "color": "border" },
+      "children": [
+        {
+          "id": "tabs",
+          "type": "block",
+          "size": { "px": 32 },
+          "content": { "mod": "tabs" }
+        },
+        {
+          "id": "focused-terminal",
+          "type": "block",
+          "content": {
+            "tab": "active",
+            "pane": {
+              "gap": 8,
+              "radius": 10,
+              "border": { "width": 1, "color": "border" },
+              "focus": { "width": 1, "color": "accent" }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
