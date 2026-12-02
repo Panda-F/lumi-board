@@ -13,14 +13,18 @@
   },
   "license": "MIT",
   "author": "Arkana (Panda-F)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "packageManager": "pnpm@10.0.0",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "typecheck": "pnpm -r --if-present typecheck",
-    "lint": "pnpm -r --if-present lint",
-    "test": "pnpm -r --if-present test",
+    "dev": "bun run --cwd apps/web dev",
+    "build": "bun run --cwd apps/web build",
+    "typecheck": "bun run --cwd apps/web typecheck",
     "herdr:check": "herdr-app check integrations/herdr/mods/lumi-board"
   },
   "keywords": [

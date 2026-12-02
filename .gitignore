@@ -8,6 +8,7 @@ build/
 .next/
 .turbo/
 out/
+*.tsbuildinfo
 
 # Local Lumi runtime & SQLite derived index
 .lumi/*.db
