@@ -5,6 +5,7 @@ import { resolveMediaUrl } from "../lib/api";
 interface ViewportPreviewProps {
   evidence: VerificationEvidence[];
   compact?: boolean;
+  badgeText?: string;
   activeIdx?: number;
   onIndexChange?: (idx: number) => void;
   onTimeUpdateSec?: (sec: number) => void;
@@ -17,14 +18,14 @@ export function formatTimecode(sec: number): string {
 }
 
 /**
- * Production E2E Media Viewport:
- * - Renders real uploaded/archived screenshots (`<img>`) and E2E recordings (`<video>`).
- * - Supports horizontal cursor scrubbing across `<video>` duration (via HTTP 206 Range requests)
- *   AND across multi-screenshot sequences!
+ * Clean iOS 26 Media Frame:
+ * - Zero text clutter on card thumbnails (clean visual preview + minimal glass pill).
+ * - Smooth cursor horizontal scrubbing across video frames or multi-image sets.
  */
 export const ViewportPreview: React.FC<ViewportPreviewProps> = ({
   evidence,
   compact = false,
+  badgeText,
   activeIdx: controlledIdx,
   onIndexChange,
   onTimeUpdateSec,
@@ -42,7 +43,10 @@ export const ViewportPreview: React.FC<ViewportPreviewProps> = ({
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(0.999, (e.clientX - rect.left) / rect.width));
+    const ratio = Math.max(
+      0,
+      Math.min(0.999, (e.clientX - rect.left) / rect.width),
+    );
     setScrubPct(ratio * 100);
 
     if (current.kind === "video" && videoRef.current?.duration) {
@@ -68,12 +72,12 @@ export const ViewportPreview: React.FC<ViewportPreviewProps> = ({
     <div
       onMouseMove={handleMouseMove}
       onMouseLeave={() => setScrubPct(null)}
-      className={`group/vp relative w-full overflow-hidden rounded-[7px] bg-[#0B0D12] select-none ${
-        compact ? "aspect-[2.25/1]" : "aspect-[16/10]"
+      className={`group/vp relative w-full overflow-hidden rounded-[14px] bg-zinc-900/90 select-none ${
+        compact ? "aspect-[16/9]" : "aspect-[16/10]"
       }`}
       style={{
         boxShadow:
-          "inset 0 0 0 0.5px rgba(255,255,255,0.12), 0 1px 2px rgba(0,0,0,0.16)",
+          "inset 0 0 0 0.5px rgba(255,255,255,0.16), 0 2px 8px rgba(0,0,0,0.08)",
       }}
     >
       {current.kind === "video" ? (
@@ -94,52 +98,42 @@ export const ViewportPreview: React.FC<ViewportPreviewProps> = ({
         <img
           src={mediaUrl}
           alt={current.caption}
-          loading="lazy"
-          className="h-full w-full object-cover object-top transition-transform duration-300 group-hover/vp:scale-[1.012]"
+          decoding="sync"
+          loading="eager"
+          draggable={false}
+          className="h-full w-full object-cover object-top transition-transform duration-500 ease-out group-hover/vp:scale-[1.02]"
         />
       )}
 
-      {/* Subtle Bottom Legibility Gradient */}
-      <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-14"
-        style={{
-          background:
-            "linear-gradient(to top, rgba(9,11,16,0.82) 0%, rgba(9,11,16,0.28) 58%, transparent 100%)",
-        }}
-      />
+      {/* Minimalist Top Glass Badge */}
+      <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between">
+        {badgeText ? (
+          <span className="font-mono-code rounded-full bg-black/50 px-2.5 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur-md">
+            {badgeText}
+          </span>
+        ) : (
+          <span />
+        )}
 
-      {/* Top Right Pill: Kind / Live Timecode */}
-      <div className="pointer-events-none absolute top-2 right-2 flex items-center gap-1">
-        <span className="font-mono-code rounded bg-black/65 px-1.5 py-0.5 text-[9.5px] font-medium text-white/90 backdrop-blur-md">
-          {current.kind === "video"
-            ? `▶ ${formatTimecode(videoTimeSec)}`
-            : evidence.length > 1
-              ? `${idx + 1}/${evidence.length} · E2E`
-              : "E2E Proof"}
-        </span>
+        {(current.kind === "video" || evidence.length > 1) && (
+          <span className="font-mono-code rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-white/90 backdrop-blur-md">
+            {current.kind === "video"
+              ? `▶ ${formatTimecode(videoTimeSec)}`
+              : `${idx + 1}/${evidence.length}`}
+          </span>
+        )}
       </div>
 
-      {/* Bottom Caption & Interactive Hover Scrubber Bar */}
-      <div className="pointer-events-none absolute inset-x-2.5 bottom-2 space-y-1">
-        <div className="truncate text-[10.5px] font-medium text-white/92 drop-shadow-xs">
-          {current.caption}
-        </div>
-        {(current.kind === "video" || evidence.length > 1) && (
-          <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/20">
+      {/* Subtle Hover Progress Scrubber */}
+      {(current.kind === "video" || evidence.length > 1) &&
+        scrubPct !== null && (
+          <div className="pointer-events-none absolute inset-x-3 bottom-2.5 h-[3px] overflow-hidden rounded-full bg-white/25 backdrop-blur-xs">
             <div
-              className="h-full rounded-full bg-white/90 transition-[width] duration-75"
-              style={{
-                width:
-                  scrubPct !== null
-                    ? `${scrubPct}%`
-                    : evidence.length > 1
-                      ? `${((idx + 1) / evidence.length) * 100}%`
-                      : "0%",
-              }}
+              className="h-full rounded-full bg-white"
+              style={{ width: `${scrubPct}%` }}
             />
           </div>
         )}
-      </div>
     </div>
   );
 };

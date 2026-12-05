@@ -3,101 +3,157 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --surface-canvas: #f6f5f3;
-  --surface-well: rgba(235, 232, 226, 0.58);
-  --surface-card: #ffffff;
-  --surface-card-hover: #ffffff;
-  --surface-glass: rgba(255, 255, 255, 0.8);
-  --ink-primary: #111318;
-  --ink-secondary: #525866;
-  --ink-tertiary: #8a909e;
-  --hairline: rgba(17, 19, 24, 0.075);
-  --card-shadow:
-    0 0 0 0.5px rgba(17, 19, 24, 0.075),
-    0 1px 2px rgba(17, 19, 24, 0.04),
-    0 6px 16px -6px rgba(17, 19, 24, 0.05);
-  --card-shadow-hover:
-    0 0 0 0.5px rgba(17, 19, 24, 0.13),
-    0 3px 8px -2px rgba(17, 19, 24, 0.06),
-    0 12px 24px -8px rgba(17, 19, 24, 0.08);
+  --ink-primary: #12141a;
+  --ink-secondary: #5a6272;
+  --ink-tertiary: #8e96a6;
+  --ios-blue: #007aff;
+  --ios-green: #34c759;
+  --ios-orange: #ff9500;
+  --ios-pink: #ff2d55;
+  --ios-indigo: #5856d6;
+  --hairline: rgba(15, 23, 42, 0.065);
+
   font-family:
-    "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
-    "Hiragino Sans GB", sans-serif;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "PingFang SC", "Hiragino Sans GB", "Inter", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 .dark {
-  --surface-canvas: #0b0c0e;
-  --surface-well: rgba(20, 22, 27, 0.78);
-  --surface-card: #15171c;
-  --surface-card-hover: #1a1d24;
-  --surface-glass: rgba(18, 20, 25, 0.8);
-  --ink-primary: #f3f4f6;
-  --ink-secondary: #9ca3af;
-  --ink-tertiary: #636a78;
-  --hairline: rgba(255, 255, 255, 0.07);
-  --card-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.055),
-    0 0 0 1px rgba(0, 0, 0, 0.65),
-    0 8px 20px -8px rgba(0, 0, 0, 0.6);
-  --card-shadow-hover:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.09),
-    0 0 0 1px rgba(255, 255, 255, 0.09),
-    0 14px 28px -8px rgba(0, 0, 0, 0.72);
+  --ink-primary: #f5f7fa;
+  --ink-secondary: #9ba3b4;
+  --ink-tertiary: #687082;
+  --ios-blue: #0a84ff;
+  --ios-green: #30d158;
+  --ios-orange: #ff9f0a;
+  --ios-pink: #ff375f;
+  --ios-indigo: #5e5ce6;
+  --hairline: rgba(255, 255, 255, 0.08);
 }
 
 html,
 body,
 #root {
   height: 100%;
-  background-color: var(--surface-canvas);
+  overflow: hidden;
   color: var(--ink-primary);
 }
 
+/* iOS 26 Ambient Luminous Mesh Canvas */
+.ios-wallpaper {
+  background-color: #eef1f6;
+  background-image:
+    radial-gradient(65% 55% at 12% 8%, rgba(255, 214, 232, 0.55) 0%, transparent 70%),
+    radial-gradient(60% 55% at 88% 12%, rgba(196, 224, 255, 0.62) 0%, transparent 70%),
+    radial-gradient(55% 60% at 52% 95%, rgba(226, 218, 255, 0.45) 0%, transparent 72%);
+}
+
+.dark .ios-wallpaper {
+  background-color: #090b10;
+  background-image:
+    radial-gradient(60% 50% at 15% 5%, rgba(56, 98, 196, 0.18) 0%, transparent 70%),
+    radial-gradient(55% 50% at 86% 10%, rgba(168, 68, 128, 0.14) 0%, transparent 68%),
+    radial-gradient(55% 60% at 50% 95%, rgba(45, 72, 145, 0.14) 0%, transparent 72%);
+}
+
+/* iOS 26 Liquid Glass Floating Capsule (Controls & Navigation) */
+.liquid-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.58) 100%
+  );
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  box-shadow:
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.4),
+    0 0 0 0.5px rgba(15, 23, 42, 0.075),
+    0 10px 28px -8px rgba(15, 23, 42, 0.1);
+}
+
+.dark .liquid-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(36, 40, 52, 0.76) 0%,
+    rgba(22, 25, 34, 0.64) 100%
+  );
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.04),
+    0 0 0 0.5px rgba(255, 255, 255, 0.08),
+    0 14px 34px -8px rgba(0, 0, 0, 0.65);
+}
+
+/* iOS 26 Grouped Column Tray */
+.ios-tray {
+  background: rgba(255, 255, 255, 0.44);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 0 0 0.5px rgba(15, 23, 42, 0.055),
+    0 8px 24px -10px rgba(15, 23, 42, 0.05);
+}
+
+.dark .ios-tray {
+  background: rgba(20, 23, 31, 0.54);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 0 0 0.5px rgba(255, 255, 255, 0.06),
+    0 12px 30px -12px rgba(0, 0, 0, 0.55);
+}
+
+/* iOS 26 Content-First Elevated Card */
+.ios-card {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 0 0 0.5px rgba(15, 23, 42, 0.06),
+    0 4px 14px -4px rgba(15, 23, 42, 0.06);
+  transition:
+    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 180ms ease;
+}
+
+.ios-card:hover {
+  background: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 0 0 0.5px rgba(15, 23, 42, 0.1),
+    0 12px 26px -8px rgba(15, 23, 42, 0.11);
+}
+
+.dark .ios-card {
+  background: rgba(28, 32, 42, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 0.5px rgba(255, 255, 255, 0.07),
+    0 6px 18px -6px rgba(0, 0, 0, 0.55);
+}
+
+.dark .ios-card:hover {
+  background: rgba(35, 40, 52, 0.95);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    0 14px 30px -8px rgba(0, 0, 0, 0.7);
+}
+
 .font-mono-code {
-  font-family: "JetBrains Mono", "SF Mono", "Geist Mono", ui-monospace, monospace;
+  font-family: "SF Mono", "JetBrains Mono", ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-.lumi-card {
-  background-color: var(--surface-card);
-  box-shadow: var(--card-shadow);
-  transition: background-color 140ms ease, box-shadow 140ms ease;
-}
-
-.lumi-card:hover {
-  background-color: var(--surface-card-hover);
-  box-shadow: var(--card-shadow-hover);
-}
-
-.lumi-well {
-  background-color: var(--surface-well);
-  box-shadow: inset 0 1px 1.5px rgba(0, 0, 0, 0.025);
-  border: 0.5px solid var(--hairline);
-}
-
-.lumi-glass {
-  background-color: var(--surface-glass);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-}
-
-/* Subtle macOS-style thin scrollbars */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(128, 134, 148, 0.22);
+  background: rgba(128, 136, 152, 0.22);
   border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(128, 134, 148, 0.38);
 }
