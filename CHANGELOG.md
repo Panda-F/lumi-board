@@ -2,15 +2,12 @@
 
 All notable changes to **Lumi Board** will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-## [0.1.0] - 2026-12-02
+## [1.0.0] - 2026-12-03
 
 ### Added
-- **Technical Architecture & Product Specification** (`docs/TECHNICAL_ARCHITECTURE.md`): Comprehensive ecosystem research (Multica, Herdr, Vibe Kanban, Linear MCP), 6 workflow gap refinements, Dual-Truth Local Storage (Markdown + SQLite), MCP/CLI/Skill universal agent protocol, and Multica bi-directional bridge architecture.
-- **Visual & Interaction Design System** (`docs/DESIGN_SYSTEM.md`): Apple spatial glass precision × Meta Muse tactile playfulness tokens, spring-physics choreography, and Lumi's 4-column companion state theater.
-- **Lumi Mascot Assets** (`assets/mascot/`): Original Chika Fujiwara-inspired AI secretary mascot **Lumi (露米 🎀)** generated via OpenAI's latest GPT Image model in Codex (`lumi-avatar.png`, `lumi-states-sheet.png`, `lumi-board-hero.png`).
-- **Core Schema & Proof-of-Work Gate** (`@lumi-board/schema`): Zod schemas and transition validators enforcing specs for `TODO`, mandatory visual media for `待检验`, and human-only sign-off for `已完成`.
-- **Herdr Native GPUI Integration** (`integrations/herdr/`): GPUI-kit mod (`mods/lumi-board`), split layout (`layouts/lumi-board.json`), and `RECIPE.md` supporting live OSC 7501 agent status and one-click pane focus.
-- **Portable Agent Skill** (`integrations/skills/lumi-board/SKILL.md`): Ready-to-mount workflow skill for Codex, Claude Code, Antigravity (AGY), and OpenClaw.
+- **`@lumi-board/core` Dual-Truth Local Engine**: Persistent `~/.lumi/cards/*.md` YAML Frontmatter + Markdown storage, SHA-256 content-addressed `~/.lumi/media/` E2E vault, and automatic SQLite WAL + FTS5 full-text search indexing.
+- **`@lumi-board/server` Local Daemon & Bridges**: Real-time WebSocket (`/ws`) + filesystem watcher sync, `HTTP 206 Partial Content` video range streaming, live Herdr terminal focus/dispatch bridge (`/api/v1/herdr/*`), and bi-directional Multica sync engine (`/api/v1/multica/*`).
+- **`@lumi-board/mcp` Universal Agent Server**: Standard `stdio` MCP server exposing `lumi_board_overview`, `lumi_get_card`, `lumi_capture_idea`, `lumi_draft_spec`, `lumi_report_progress`, and `lumi_submit_for_verification`.
+- **`@lumi-board/cli` (`lumi` Global Toolkit)**: Full terminal workflow (`lumi start`, `lumi ls`, `lumi idea`, `lumi spec`, `lumi progress`, `lumi verify`, `lumi approve`, `lumi herdr install`, `lumi setup`).
+- **`@lumi-board/web` Shipping Studio v1.0**: Live full-stack React 19 + Tailwind v4 + `motion` studio with drag-and-drop screenshot/video E2E uploads, interactive video hover-scrubbing, frame-pinned rework loop, Spec Incubator modal, Multica config modal, Icebox drawer, and Hall of Fame Bento gallery.
+- **Interactive Herdr Native GPUI Mod**: Upgraded `mods/lumi-board/main.js` with native GPUI inspection dialog and one-click human approval right inside Herdr.

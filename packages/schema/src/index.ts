@@ -107,6 +107,7 @@ export const ExternalSyncSchema = z.object({
  * Hall of Fame Trophy metadata minted when a human approves Column 3 -> Column 4.
  */
 export const TrophyMetadataSchema = z.object({
+  editionNumber: z.string().optional(),
   verifiedAt: z.string().datetime(),
   verifiedBy: z.string().default("human"),
   coverEvidenceId: z.string().optional(),
@@ -124,8 +125,11 @@ export const TrophyMetadataSchema = z.object({
 
 export const LumiCardSchema = z.object({
   id: z.string().min(1),
+  code: z.string().optional(),
   title: z.string().min(1).max(160),
   summary: z.string().optional(),
+  sourceNote: z.string().optional(),
+  blockedReason: z.string().optional(),
   column: LumiColumnSchema,
   todoState: TodoMicroStateSchema.optional(),
   priority: z.enum(["p0", "p1", "p2", "p3"]).default("p2"),

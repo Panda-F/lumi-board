@@ -1,179 +1,144 @@
-import React, { useState } from "react";
-import type { PreviewFrame } from "../data/seedBoard";
+import React, { useRef, useState } from "react";
+import type { VerificationEvidence } from "@lumi-board/schema";
+import { resolveMediaUrl } from "../lib/api";
 
 interface ViewportPreviewProps {
-  frames: PreviewFrame[];
-  durationLabel?: string;
+  evidence: VerificationEvidence[];
   compact?: boolean;
   activeIdx?: number;
-  onFrameChange?: (idx: number) => void;
+  onIndexChange?: (idx: number) => void;
+  onTimeUpdateSec?: (sec: number) => void;
+}
+
+export function formatTimecode(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = (sec % 60).toFixed(1).padStart(4, "0");
+  return `${String(m).padStart(2, "0")}:${s}`;
 }
 
 /**
- * High-craft deterministic E2E UI capture viewport with horizontal hover-scrubbing.
- * Avoids cheesy stock photos — renders authentic dark studio terminal/UI telemetry
- * frames with hairline macOS chrome and frame-accurate timecode overlays.
+ * Production E2E Media Viewport:
+ * - Renders real uploaded/archived screenshots (`<img>`) and E2E recordings (`<video>`).
+ * - Supports horizontal cursor scrubbing across `<video>` duration (via HTTP 206 Range requests)
+ *   AND across multi-screenshot sequences!
  */
 export const ViewportPreview: React.FC<ViewportPreviewProps> = ({
-  frames,
-  durationLabel,
+  evidence,
   compact = false,
   activeIdx: controlledIdx,
-  onFrameChange,
+  onIndexChange,
+  onTimeUpdateSec,
 }) => {
   const [internalIdx, setInternalIdx] = useState(0);
-  const [scrubProgress, setScrubProgress] = useState<number | null>(null);
+  const [scrubPct, setScrubPct] = useState<number | null>(null);
+  const [videoTimeSec, setVideoTimeSec] = useState<number>(0);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const idx = controlledIdx ?? internalIdx;
-  const current = frames[idx] ?? frames[0];
+  const current = evidence[idx] ?? evidence[0];
+  if (!current) return null;
+
+  const mediaUrl = resolveMediaUrl(current.uri);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (frames.length <= 1) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(0.999, (e.clientX - rect.left) / rect.width));
-    const nextIdx = Math.floor(ratio * frames.length);
-    setScrubProgress(ratio * 100);
-    if (nextIdx !== idx) {
-      setInternalIdx(nextIdx);
-      onFrameChange?.(nextIdx);
+    setScrubPct(ratio * 100);
+
+    if (current.kind === "video" && videoRef.current?.duration) {
+      const targetSec = ratio * videoRef.current.duration;
+      if (Number.isFinite(targetSec)) {
+        videoRef.current.currentTime = targetSec;
+        setVideoTimeSec(targetSec);
+        onTimeUpdateSec?.(targetSec);
+      }
+      return;
+    }
+
+    if (evidence.length > 1) {
+      const nextIdx = Math.floor(ratio * evidence.length);
+      if (nextIdx !== idx) {
+        setInternalIdx(nextIdx);
+        onIndexChange?.(nextIdx);
+      }
     }
   };
-
-  if (!current) return null;
 
   return (
     <div
       onMouseMove={handleMouseMove}
-      onMouseLeave={() => setScrubProgress(null)}
-      className={`group/vp relative w-full overflow-hidden rounded-[6px] bg-[#0D0F14] select-none ${
+      onMouseLeave={() => setScrubPct(null)}
+      className={`group/vp relative w-full overflow-hidden rounded-[7px] bg-[#0B0D12] select-none ${
         compact ? "aspect-[2.25/1]" : "aspect-[16/10]"
       }`}
       style={{
         boxShadow:
-          "inset 0 0 0 0.5px rgba(255,255,255,0.1), 0 1px 2px rgba(0,0,0,0.18)",
+          "inset 0 0 0 0.5px rgba(255,255,255,0.12), 0 1px 2px rgba(0,0,0,0.16)",
       }}
     >
-      {/* Subtle Ambient Studio Glow */}
+      {current.kind === "video" ? (
+        <video
+          ref={videoRef}
+          src={mediaUrl}
+          muted
+          playsInline
+          preload="metadata"
+          onTimeUpdate={(e) => {
+            const t = e.currentTarget.currentTime;
+            setVideoTimeSec(t);
+            onTimeUpdateSec?.(t);
+          }}
+          className="h-full w-full object-cover object-top"
+        />
+      ) : (
+        <img
+          src={mediaUrl}
+          alt={current.caption}
+          loading="lazy"
+          className="h-full w-full object-cover object-top transition-transform duration-300 group-hover/vp:scale-[1.012]"
+        />
+      )}
+
+      {/* Subtle Bottom Legibility Gradient */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-65 transition-all duration-300"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-14"
         style={{
           background:
-            current.scene === "herdr-gpui"
-              ? "radial-gradient(120% 90% at 15% 10%, rgba(59,130,246,0.20), transparent 60%), radial-gradient(90% 80% at 85% 90%, rgba(16,185,129,0.14), transparent 55%)"
-              : current.scene === "mcp-gate"
-                ? "radial-gradient(120% 90% at 80% 15%, rgba(245,158,11,0.18), transparent 60%), radial-gradient(90% 80% at 20% 85%, rgba(139,92,246,0.16), transparent 55%)"
-                : current.scene === "multica-sync"
-                  ? "radial-gradient(110% 90% at 50% 0%, rgba(99,102,241,0.22), transparent 65%)"
-                  : "radial-gradient(110% 90% at 75% 20%, rgba(236,72,153,0.18), transparent 60%), radial-gradient(90% 80% at 20% 85%, rgba(16,185,129,0.15), transparent 55%)",
+            "linear-gradient(to top, rgba(9,11,16,0.82) 0%, rgba(9,11,16,0.28) 58%, transparent 100%)",
         }}
       />
 
-      {/* Simulated Real macOS Window / Terminal Telemetry Capture */}
-      <div className="relative flex h-full flex-col justify-between p-2.5">
-        {/* Top Window Chrome Bar */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-white/20" />
-            <span className="h-1.5 w-1.5 rounded-full bg-white/20" />
-            <span className="h-1.5 w-1.5 rounded-full bg-white/20" />
-            <span className="font-mono-code ml-1 text-[10px] tracking-tight text-white/55">
-              {current.label}
-            </span>
-          </div>
+      {/* Top Right Pill: Kind / Live Timecode */}
+      <div className="pointer-events-none absolute top-2 right-2 flex items-center gap-1">
+        <span className="font-mono-code rounded bg-black/65 px-1.5 py-0.5 text-[9.5px] font-medium text-white/90 backdrop-blur-md">
+          {current.kind === "video"
+            ? `▶ ${formatTimecode(videoTimeSec)}`
+            : evidence.length > 1
+              ? `${idx + 1}/${evidence.length} · E2E`
+              : "E2E Proof"}
+        </span>
+      </div>
 
-          {durationLabel && (
-            <span className="font-mono-code rounded bg-black/55 px-1.5 py-0.5 text-[9.5px] font-medium text-white/80 backdrop-blur-md">
-              {scrubProgress !== null ? current.timecode : durationLabel}
-            </span>
-          )}
+      {/* Bottom Caption & Interactive Hover Scrubber Bar */}
+      <div className="pointer-events-none absolute inset-x-2.5 bottom-2 space-y-1">
+        <div className="truncate text-[10.5px] font-medium text-white/92 drop-shadow-xs">
+          {current.caption}
         </div>
-
-        {/* Middle Precision Wireframe / Code Telemetry */}
-        {!compact && (
-          <div className="my-auto grid grid-cols-12 gap-1.5 px-0.5 py-1">
-            {current.scene === "herdr-gpui" && (
-              <>
-                <div className="col-span-7 flex flex-col gap-1 rounded border border-white/10 bg-white/[0.03] p-1.5">
-                  <div className="flex items-center justify-between text-[9px] text-white/45">
-                    <span>GPUI · 4 Lanes</span>
-                    <span className="text-emerald-400">120fps</span>
-                  </div>
-                  <div className="grid grid-cols-4 gap-1 pt-0.5">
-                    <div className="h-7 rounded-[3px] bg-white/[0.06]" />
-                    <div className="h-7 rounded-[3px] border border-blue-400/50 bg-blue-500/15" />
-                    <div className="h-7 rounded-[3px] bg-white/[0.08]" />
-                    <div className="h-7 rounded-[3px] bg-emerald-500/15" />
-                  </div>
-                </div>
-                <div className="font-mono-code col-span-5 flex flex-col justify-between rounded border border-emerald-400/30 bg-black/45 p-1.5 text-[8.5px] text-white/70">
-                  <span className="text-emerald-400">$ hc focus t2</span>
-                  <span className="truncate text-white/50">status: working</span>
-                  <span className="text-sky-300">focused in 0.4ms</span>
-                </div>
-              </>
-            )}
-
-            {current.scene === "mcp-gate" && (
-              <div className="font-mono-code col-span-12 flex flex-col gap-1 rounded border border-amber-400/25 bg-black/45 p-2 text-[9px]">
-                <div className="flex items-center justify-between text-amber-300">
-                  <span>lumi_submit_verification</span>
-                  <span>PoW Gate</span>
-                </div>
-                <div className="truncate text-white/55">
-                  evidence: [&quot;e2e-flow.mp4&quot;, &quot;diff-check.webp&quot;]
-                </div>
-                <div className="text-emerald-400">✓ schema guard verified</div>
-              </div>
-            )}
-
-            {(current.scene === "multica-sync" ||
-              current.scene === "bento-trophy") && (
-              <div className="font-mono-code col-span-12 grid grid-cols-3 gap-1.5">
-                <div className="rounded border border-white/10 bg-white/[0.04] p-1.5 text-[8.5px]">
-                  <div className="text-white/40">SQLite WAL</div>
-                  <div className="mt-1 text-[11px] font-semibold text-white/90">
-                    0.8ms
-                  </div>
-                </div>
-                <div className="rounded border border-white/10 bg-white/[0.04] p-1.5 text-[8.5px]">
-                  <div className="text-white/40">Agents</div>
-                  <div className="mt-1 text-[11px] font-semibold text-sky-300">
-                    4 Synced
-                  </div>
-                </div>
-                <div className="rounded border border-white/10 bg-white/[0.04] p-1.5 text-[8.5px]">
-                  <div className="text-white/40">Assertions</div>
-                  <div className="mt-1 text-[11px] font-semibold text-emerald-400">
-                    100%
-                  </div>
-                </div>
-              </div>
-            )}
+        {(current.kind === "video" || evidence.length > 1) && (
+          <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/20">
+            <div
+              className="h-full rounded-full bg-white/90 transition-[width] duration-75"
+              style={{
+                width:
+                  scrubPct !== null
+                    ? `${scrubPct}%`
+                    : evidence.length > 1
+                      ? `${((idx + 1) / evidence.length) * 100}%`
+                      : "0%",
+              }}
+            />
           </div>
         )}
-
-        {/* Bottom Assertion Caption & Hover Scrubber */}
-        <div className="space-y-1">
-          <div className="truncate text-[10px] font-medium text-white/80">
-            {current.assertion}
-          </div>
-          {frames.length > 1 && (
-            <div className="flex items-center gap-1 pt-0.5">
-              {frames.map((f, i) => (
-                <div
-                  key={f.timecode}
-                  className="h-[2px] flex-1 overflow-hidden rounded-full bg-white/15"
-                >
-                  <div
-                    className={`h-full rounded-full transition-all duration-150 ${
-                      i === idx ? "w-full bg-white/90" : i < idx ? "w-full bg-white/40" : "w-0"
-                    }`}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </div>
     </div>
   );

@@ -3,31 +3,31 @@ import { v_flex, h_flex } from "gpui-base";
 import {
   agents,
   checking,
+  closeOverlay,
   openOverlay,
+  props,
   run,
   theme,
   window,
 } from "herdr";
 
 const COLUMNS = [
-  { key: "idea", label: "想法", badge: "💡" },
-  { key: "todo", label: "TODO", badge: "🛠️" },
-  { key: "verify", label: "待检验", badge: "🔍" },
-  { key: "done", label: "已完成", badge: "👑" },
+  { key: "idea", label: "想法" },
+  { key: "todo", label: "TODO" },
+  { key: "verify", label: "待检验" },
+  { key: "done", label: "已完成" },
 ];
 
 const LUMI_QUOTES = {
-  idle: "露米待命中～有新灵感随时丢进第一列哦 🎀",
-  working: "名侦探露米巡逻中！智能体正在全力施工 ⚡",
-  blocked: "呜哇！有 Agent 卡住举手啦，快点卡片去救援 🚨",
-  verify: "有任务进入「待检验」啦！快来看看实机截图过不过关 🔍",
+  idle: "书记待命中 · 按 N 或通过 MCP 记录新灵感",
+  working: "千花侦探巡检中 · 智能体正在后台施工",
+  blocked: "注意：有终端处于等待确认阻塞状态，点击卡片直达",
+  verify: "有任务已提交实机验证证据，请审阅后盖章归档",
 };
 
 /**
  * Native GPUI-kit Mod for Herdr (`~/.config/herdr-app/mods/lumi-board`).
- * Synchronizes with the local Lumi Board daemon (`127.0.0.1:43210`) while
- * binding live OSC 7501 agent statuses (`working`, `blocked`, `done`, `idle`)
- * directly from Herdr's runtime!
+ * Connects live to Lumi Board daemon (`127.0.0.1:43210`) + Herdr OSC 7501 `agents()`.
  */
 export default class LumiBoardMod extends View {
   init(_props, cx) {
@@ -36,9 +36,10 @@ export default class LumiBoardMod extends View {
     this.online = false;
 
     if (checking()) return;
+    if (props()?.previewCard) return;
 
     this.pollBoard(cx);
-    cx.timer.every(4000, (cx) => {
+    cx.timer.every(3500, (cx) => {
       if (window()?.visible === false) return;
       this.pollBoard(cx);
     });
@@ -62,6 +63,24 @@ export default class LumiBoardMod extends View {
     });
   }
 
+  approveCardInDialog(card, overlayId, cx) {
+    cx.spawn(async (_cx) => {
+      try {
+        await fetch(
+          `http://127.0.0.1:43210/api/v1/cards/${encodeURIComponent(card.id)}/transition`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ targetColumn: "done", actor: "human" }),
+          },
+        );
+      } catch (_e) {
+        // Ignore network error
+      }
+      if (overlayId) closeOverlay(overlayId);
+    });
+  }
+
   currentMood(liveAgents) {
     if (liveAgents.some((a) => a.status === "blocked")) return "blocked";
     if (this.cards.some((c) => c.column === "verify")) return "verify";
@@ -75,16 +94,135 @@ export default class LumiBoardMod extends View {
       run("pane.focus", { terminal: terminalId });
       return;
     }
-    if (card.column === "todo" && card.todoState === "ready") {
+    if (card.column === "todo") {
       run("tab.new", {
-        name: card.title.slice(0, 24),
+        name: `${card.code ?? ""} ${card.title}`.trim().slice(0, 24),
         argv: ["claude"],
-        task: `Implement Lumi Card [${card.id}]: ${card.title}`,
+        task: `Implement Lumi Card [${card.code ?? card.id}]: ${card.title}\n\n${card.specMarkdown ?? ""}`,
       });
     }
   }
 
+  renderDialog(card, overlayId) {
+    const t = theme();
+    const checklist = card.verification?.checklist ?? [];
+    const evidence = card.verification?.evidence ?? [];
+
+    return v_flex()
+      .id("lumi-dialog")
+      .size_full()
+      .bg(t.surface)
+      .p(16)
+      .gap(12)
+      .text_size(13)
+      .child(
+        h_flex()
+          .items_center()
+          .justify_between()
+          .child(
+            div()
+              .font_semibold()
+              .text_size(15)
+              .text_color(t.foreground)
+              .child(`${card.code ?? ""} · ${card.title}`),
+          )
+          .child(
+            div()
+              .id("close-dlg")
+              .px(8)
+              .p(4)
+              .rounded(6)
+              .bg(t.raised)
+              .text_size(12)
+              .text_color(t.muted)
+              .on_click(() => overlayId && closeOverlay(overlayId))
+              .child("关闭"),
+          ),
+      )
+      .child(
+        div()
+          .text_size(12)
+          .text_color(t.muted)
+          .child(card.specMarkdown ?? card.summary ?? ""),
+      )
+      .child(
+        v_flex()
+          .gap(4)
+          .children(
+            evidence.map((ev, i) =>
+              h_flex()
+                .id(`ev-${i}`)
+                .p(8)
+                .rounded(8)
+                .bg(t.canvas)
+                .border(1)
+                .border_color(t.border)
+                .justify_between()
+                .child(
+                  div()
+                    .text_size(12)
+                    .text_color(t.foreground)
+                    .child(`[${ev.kind.toUpperCase()}] ${ev.caption}`),
+                )
+                .child(
+                  div()
+                    .text_size(11)
+                    .text_color(t.accent)
+                    .child(ev.uri),
+                ),
+            ),
+          ),
+      )
+      .child(
+        v_flex()
+          .flex_1()
+          .gap(4)
+          .overflow_y_scrollbar()
+          .children(
+            checklist.map((item, idx) =>
+              div()
+                .id(`chk-${idx}`)
+                .text_size(12)
+                .text_color(item.passed ? t.done : t.muted)
+                .child(`${item.passed ? "✓" : "○"} ${item.label}`),
+            ),
+          ),
+      )
+      .when(card.column === "verify", (el) =>
+        el.child(
+          h_flex()
+            .justify_between()
+            .child(
+              div()
+                .text_size(11)
+                .text_color(t.dim)
+                .child("高清视频逐帧审阅请访问 http://127.0.0.1:43210"),
+            )
+            .child(
+              div()
+                .id("btn-approve")
+                .px(12)
+                .p(6)
+                .rounded(8)
+                .bg(t.solid)
+                .text_size(12)
+                .font_semibold()
+                .text_color(t.solid_foreground)
+                .on_click((_e, cx) =>
+                  this.approveCardInDialog(card, overlayId, cx),
+                )
+                .child("✓ 盖章验收通过"),
+            ),
+        ),
+      );
+  }
+
   render() {
+    const p = props();
+    if (p?.previewCard) {
+      return this.renderDialog(p.previewCard, p.overlay);
+    }
+
     const t = theme();
     const liveAgents = agents();
     const mood = this.currentMood(liveAgents);
@@ -99,11 +237,11 @@ export default class LumiBoardMod extends View {
       .id("lumi-root")
       .size_full()
       .bg(t.chrome)
-      .p(12)
-      .gap(10)
+      .p(10)
+      .gap(8)
       .text_size(13)
       .child(
-        // Lumi Muse Companion Capsule Header
+        // Lumi Secretary Companion Header
         h_flex()
           .id("lumi-capsule")
           .items_center()
@@ -111,8 +249,8 @@ export default class LumiBoardMod extends View {
           .bg(t.surface)
           .border(1)
           .border_color(t.border)
-          .rounded(12)
-          .p(10)
+          .rounded(10)
+          .p(8)
           .gap(10)
           .child(
             h_flex()
@@ -120,9 +258,9 @@ export default class LumiBoardMod extends View {
               .gap(8)
               .child(
                 image("mods/lumi-board/assets/lumi-avatar.png")
-                  .w(32)
-                  .h(32)
-                  .rounded(16),
+                  .w(30)
+                  .h(30)
+                  .rounded(15),
               )
               .child(
                 v_flex()
@@ -135,13 +273,17 @@ export default class LumiBoardMod extends View {
                         div()
                           .font_semibold()
                           .text_color(t.foreground)
-                          .child("Lumi Board 🎀"),
+                          .child("Lumi Board"),
                       )
                       .child(
                         div()
                           .text_size(11)
                           .text_color(this.online ? t.done : t.muted)
-                          .child(this.online ? "● Live" : "○ Local Markdown"),
+                          .child(
+                            this.online
+                              ? "● Live Daemon"
+                              : "○ Run 'lumi start'",
+                          ),
                       ),
                   )
                   .child(
@@ -155,7 +297,7 @@ export default class LumiBoardMod extends View {
           ),
       )
       .child(
-        // Filter Pill Bar
+        // Column Filter Strip
         h_flex()
           .gap(4)
           .child(
@@ -163,7 +305,7 @@ export default class LumiBoardMod extends View {
               .id("filter-all")
               .px(8)
               .p(4)
-              .rounded(8)
+              .rounded(6)
               .bg(this.activeCol === "all" ? t.selected : t.surface)
               .text_size(11)
               .text_color(this.activeCol === "all" ? t.foreground : t.muted)
@@ -171,7 +313,7 @@ export default class LumiBoardMod extends View {
                 this.activeCol = "all";
                 cx.notify();
               })
-              .child("四列全览"),
+              .child("全部"),
           )
           .children(
             COLUMNS.map((col) =>
@@ -179,7 +321,7 @@ export default class LumiBoardMod extends View {
                 .id(`filter-${col.key}`)
                 .px(8)
                 .p(4)
-                .rounded(8)
+                .rounded(6)
                 .bg(this.activeCol === col.key ? t.selected : t.surface)
                 .text_size(11)
                 .text_color(
@@ -189,15 +331,15 @@ export default class LumiBoardMod extends View {
                   this.activeCol = col.key;
                   cx.notify();
                 })
-                .child(`${col.badge} ${col.label}`),
+                .child(col.label),
             ),
           ),
       )
       .child(
-        // Four Vertical Kanban Columns
+        // Four Vertical Kanban Lanes
         h_flex()
           .flex_1()
-          .gap(10)
+          .gap(8)
           .children(
             visibleColumns.map((col) => {
               const colCards = this.cards.filter((c) => c.column === col.key);
@@ -208,19 +350,20 @@ export default class LumiBoardMod extends View {
                 .bg(t.canvas)
                 .border(1)
                 .border_color(t.border)
-                .rounded(12)
+                .rounded(10)
                 .p(8)
-                .gap(8)
+                .gap(6)
                 .child(
                   h_flex()
                     .items_center()
                     .justify_between()
-                    .px(4)
+                    .px(2)
                     .child(
                       div()
                         .font_semibold()
+                        .text_size(12)
                         .text_color(t.foreground)
-                        .child(`${col.badge} ${col.label}`),
+                        .child(col.label),
                     )
                     .child(
                       div()
@@ -242,9 +385,11 @@ export default class LumiBoardMod extends View {
                             )
                           : null;
                         const statusColor =
-                          live?.status === "blocked"
+                          live?.status === "blocked" ||
+                          card.todoState === "blocked"
                             ? t.blocked
-                            : live?.status === "working"
+                            : live?.status === "working" ||
+                                card.todoState === "building"
                               ? t.working
                               : col.key === "done"
                                 ? t.done
@@ -255,14 +400,15 @@ export default class LumiBoardMod extends View {
                           .bg(t.surface)
                           .border(1)
                           .border_color(statusColor)
-                          .rounded(10)
+                          .rounded(8)
                           .p(8)
-                          .gap(6)
+                          .gap(5)
                           .hover((s) => s.bg(t.raised))
                           .on_click(() => this.handleCardAction(card))
                           .child(
                             div()
                               .font_semibold()
+                              .text_size(12)
                               .text_color(t.foreground)
                               .child(card.title),
                           )
@@ -274,17 +420,21 @@ export default class LumiBoardMod extends View {
                                   .id(`proof-${card.id}`)
                                   .text_size(11)
                                   .text_color(t.accent)
-                                  .on_click((e, _cx) => {
-                                    e.stopPropagation?.();
+                                  .on_mouse_down("left", (_e, cx) =>
+                                    cx.stop_propagation(),
+                                  )
+                                  .on_click(() => {
                                     openOverlay({
                                       mod: "lumi-board",
                                       kind: "dialog",
-                                      width: 720,
-                                      height: 480,
+                                      width: 640,
+                                      height: 420,
                                       props: { previewCard: card },
                                     });
                                   })
-                                  .child("🎬 查看端到端截图/验证证据"),
+                                  .child(
+                                    `审阅验证证据 (${card.verification.evidence.length}) →`,
+                                  ),
                               ),
                           )
                           .child(
@@ -296,15 +446,20 @@ export default class LumiBoardMod extends View {
                               .child(
                                 div().child(
                                   card.assignee?.displayName ??
-                                    (col.key === "idea" ? "待孵化" : "未指派"),
+                                    card.code ??
+                                    "-",
                                 ),
                               )
-                              .when(Boolean(live), (row) =>
-                                row.child(
-                                  div()
-                                    .text_color(statusColor)
-                                    .child(`● ${live.status}`),
-                                ),
+                              .when(
+                                Boolean(card.workspace?.herdrTerminalId),
+                                (row) =>
+                                  row.child(
+                                    div()
+                                      .text_color(statusColor)
+                                      .child(
+                                        `⌘ ${card.workspace.herdrTerminalId}${live ? ` · ${live.status}` : ""}`,
+                                      ),
+                                  ),
                               ),
                           );
                       }),

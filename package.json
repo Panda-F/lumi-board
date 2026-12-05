@@ -1,8 +1,8 @@
 {
   "name": "lumi-board",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "AI-era personal creative & verification Kanban board — Apple-grade frosted precision × Meta Muse playful companion (Lumi 🎀), connected to Codex, Claude Code, Antigravity (AGY), OpenClaw, Multica, and Herdr.",
+  "description": "AI-era personal creative & verification Kanban — Apple/Linear optical restraint × Meta Muse companion Lumi (Chika) | MCP · Multica · Herdr GPUI.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Panda-F/lumi-board.git"
@@ -17,14 +17,17 @@
     "apps/*",
     "packages/*"
   ],
-  "packageManager": "pnpm@10.0.0",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "dev": "bun run --cwd apps/web dev",
-    "build": "bun run --cwd apps/web build",
-    "typecheck": "bun run --cwd apps/web typecheck",
+    "start": "bun run packages/server/src/cli.ts",
+    "dev:server": "bun --watch run packages/server/src/cli.ts",
+    "dev:web": "bun run --cwd=apps/web dev",
+    "build": "bun run --cwd=apps/web build",
+    "lumi": "bun run packages/cli/src/index.ts",
+    "typecheck": "bun x tsc -p packages/schema/tsconfig.json && bun x tsc -p packages/core/tsconfig.json && bun x tsc -p packages/server/tsconfig.json && bun x tsc -p packages/mcp/tsconfig.json && bun x tsc -p packages/cli/tsconfig.json && bun run --cwd=apps/web typecheck",
+    "test": "bun test packages/core/src/core.test.ts",
     "herdr:check": "herdr-app check integrations/herdr/mods/lumi-board"
   },
   "keywords": [

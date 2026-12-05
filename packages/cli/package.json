@@ -1,0 +1,20 @@
+{
+  "name": "@lumi-board/cli",
+  "version": "0.1.0",
+  "description": "Command-line toolkit for Lumi Board (`lumi start`, `lumi idea`, `lumi verify`, `lumi herdr install`, `lumi setup`).",
+  "type": "module",
+  "main": "./src/index.ts",
+  "bin": {
+    "lumi": "./src/index.ts"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@lumi-board/core": "workspace:*",
+    "@lumi-board/schema": "workspace:*",
+    "@lumi-board/server": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.4",
+    "typescript": "^5.7.3"
+  }
+}

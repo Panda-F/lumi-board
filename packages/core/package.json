@@ -1,0 +1,18 @@
+{
+  "name": "@lumi-board/core",
+  "version": "0.1.0",
+  "description": "Local-first Dual-Truth storage engine (Markdown + YAML Frontmatter + Content-Addressed Media Vault + SQLite WAL/FTS5) for Lumi Board.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "license": "MIT",
+  "dependencies": {
+    "@lumi-board/schema": "workspace:*",
+    "gray-matter": "^4.0.3",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.4",
+    "typescript": "^5.7.3"
+  }
+}

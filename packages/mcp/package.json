@@ -1,0 +1,21 @@
+{
+  "name": "@lumi-board/mcp",
+  "version": "0.1.0",
+  "description": "Official Model Context Protocol (MCP) server for Lumi Board — connects Codex, Claude Code, Antigravity (AGY), Cursor, and OpenClaw.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "bin": {
+    "lumi-mcp": "./src/index.ts"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@lumi-board/core": "workspace:*",
+    "@lumi-board/schema": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.6.1",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.4",
+    "typescript": "^5.7.3"
+  }
+}
