@@ -288,6 +288,7 @@ export class LumiStore {
    * made via Vim, VS Code, Obsidian, or Git pull are immediately reflected.
    */
   public rebuildIndexFromMarkdown(): void {
+    if (!fs.existsSync(this.cardsDir)) return;
     const files = fs
       .readdirSync(this.cardsDir)
       .filter((f) => f.endsWith(".md"))
@@ -524,11 +525,68 @@ export class LumiStore {
       id: `ev_${hash8}_${Date.now().toString(36)}`,
       kind: inferMediaKind(safeBase, input.mimeType),
       uri: `/api/v1/media/${relPath}`,
+      thumbnailUri: undefined,
       caption: input.caption.trim() || safeBase,
       reproduceCommand: input.reproduceCommand,
       capturedBy: input.capturedBy,
       capturedAt: new Date().toISOString(),
     };
+
+    if (evidence.kind === "image") {
+      evidence.thumbnailUri = relPath;
+    } else if (
+      evidence.kind === "video" &&
+      process.platform === "darwin" &&
+      input.bytes.byteLength > 64 &&
+      String.fromCharCode(
+        input.bytes[4] ?? 0,
+        input.bytes[5] ?? 0,
+        input.bytes[6] ?? 0,
+        input.bytes[7] ?? 0,
+      ) === "ftyp"
+    ) {
+      try {
+        const thumbDir = path.dirname(destPath);
+        Bun.spawnSync(
+          ["/usr/bin/qlmanage", "-t", "-s", "960", "-o", thumbDir, destPath],
+          { timeout: 1800, stdout: "ignore", stderr: "ignore" },
+        );
+        const generatedThumb = `${destPath}.png`;
+        if (fs.existsSync(generatedThumb)) {
+          evidence.thumbnailUri = `${relPath}.png`;
+        }
+      } catch {
+        // Optional QuickLook frame extraction
+      }
+    }
+
+    // Mirror thumbnail into Herdr's sandboxed `~/.config/herdr-app/mods/lumi-board/media/` when installed
+    if (
+      evidence.thumbnailUri &&
+      this.dataDir === path.join(os.homedir(), ".lumi")
+    ) {
+      try {
+        const herdrModDir = path.join(
+          process.env.HERDR_APP_HOME ??
+            path.join(os.homedir(), ".config/herdr-app"),
+          "mods/lumi-board",
+        );
+        if (fs.existsSync(herdrModDir)) {
+          const srcThumb = path.join(this.mediaDir, evidence.thumbnailUri);
+          const dstThumb = path.join(
+            herdrModDir,
+            "media",
+            evidence.thumbnailUri,
+          );
+          if (fs.existsSync(srcThumb)) {
+            fs.mkdirSync(path.dirname(dstThumb), { recursive: true });
+            fs.copyFileSync(srcThumb, dstThumb);
+          }
+        }
+      } catch {
+        // Non-fatal if Herdr is not installed
+      }
+    }
 
     const updated: LumiCard = {
       ...card,

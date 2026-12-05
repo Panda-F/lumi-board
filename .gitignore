@@ -4,6 +4,9 @@ node_modules/
 
 # Build outputs
 dist/
+dist-ui/
+apps/pet/dist/
+apps/pet/dist-ui/
 build/
 .next/
 .turbo/

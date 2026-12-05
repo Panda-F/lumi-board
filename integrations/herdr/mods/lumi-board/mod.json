@@ -1,13 +1,25 @@
 {
-  "place": "right",
-  "size": 360,
+  "place": "none",
+  "size": 520,
   "focusable": true,
   "palette": [
     {
-      "title": "Lumi Board: Toggle Kanban Overlay",
-      "command": "mod.open",
+      "title": "Lumi Board: 打开四列看板标签页",
+      "command": "tab.new",
+      "args": { "name": "Lumi 看板", "mod": "lumi-board" },
+      "words": "lumi kanban board todo verify done 看板"
+    },
+    {
+      "title": "Lumi Board: 右侧分屏打开看板",
+      "command": "pane.split",
+      "args": { "direction": "right", "mod": "lumi-board" },
+      "words": "lumi split kanban side 分屏"
+    },
+    {
+      "title": "Lumi Board: 切换全景看板工作台布局",
+      "command": "layout.switch",
       "args": { "name": "lumi-board" },
-      "words": "lumi kanban board todo verify trophy"
+      "words": "lumi layout workspace"
     }
   ]
 }

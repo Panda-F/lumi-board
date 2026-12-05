@@ -1,0 +1,30 @@
+{
+  "name": "@lumi-board/pet",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Standalone macOS transparent click-through Chika Fujiwara Desktop Pet synced with Herdr Lumi Kanban.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5175",
+    "build:ui": "tsc -b && vite build",
+    "build:macos": "bash ./scripts/build-macos-app.sh",
+    "build": "bun run build:ui && bun run build:macos",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "canvas-confetti": "^1.9.4",
+    "lucide-react": "^0.475.0",
+    "motion": "^12.4.7",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.9",
+    "@types/canvas-confetti": "^1.9.0",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "tailwindcss": "^4.0.9",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0"
+  }
+}

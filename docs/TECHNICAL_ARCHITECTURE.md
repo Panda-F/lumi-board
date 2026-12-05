@@ -1,6 +1,6 @@
-# Lumi Board 技术架构与产品方案白皮书
+# Lumi Board 技术架构与产品方案白皮书 (v1.2 双核终局架构)
 
-> **定位一句话**：AI 时代的个人创意与交付看板 —— 以 **Apple 级克制质感** 承载高密度工程信息，以 **Meta Muse 级灵动伴侣（Lumi 露米 🎀）** 赋予情绪价值，打通 **Codex / Claude Code / Antigravity (AGY) / OpenClaw** 等主流智能体，并与 **Multica** 双向互通、在 **Herdr** 中原生可视化呈现。
+> **核心架构范式**：**独立藤原千花 macOS 桌面宠物 (`LumiPet.app`) × Herdr 原生 Rust GPUI 四列看板插件 (`mods/lumi-board`)** —— 两者围绕统一的本地优先 `~/.lumi/` 双模事实源（Markdown Frontmatter + SQLite WAL/FTS5 + Media Vault）毫秒级双向联动，并通过 **MCP + CLI + Portable Skill** 无侵入打通 **Codex / Claude Code / Antigravity (AGY) / OpenClaw** 与 **Multica**。
 
 ---
 

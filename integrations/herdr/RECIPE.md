@@ -1,39 +1,33 @@
 # Lumi Board for Herdr
 
-A native GPUI-kit 4-column AI Kanban board (`想法` · `TODO` · `待检验` · `已完成`) accompanied by Lumi (露米 🎀), linking your personal task lifecycle directly to live Herdr agent terminals.
+A standalone, zero-daemon native Rust GPUI 4-column AI Kanban plugin (`想法` · `TODO` · `待检验` · `已完成`) paired with the standalone macOS Chika Fujiwara Desktop Pet (`LumiPet.app`).
 
-![Lumi Board](../../../assets/mascot/lumi-board-hero.png)
+![Herdr Native GPUI Kanban](../../assets/mascot/herdr-kanban-shot.png)
 
 ## What you see
 
-- **Top Lumi Companion Capsule**: Shows Lumi's avatar (`mods/lumi-board/assets/lumi-avatar.png`), daemon sync indicator (`● Live` vs `○ Local Markdown`), and dynamic commentary reflecting active agent conditions.
-- **Filter Strip**: Quick pills (`四列全览`, `💡 想法`, `🛠️ TODO`, `🔍 待检验`, `👑 已完成`) to view all four vertical lanes side-by-side or focus a single column in narrow side-panel mode.
-- **Four Vertical Kanban Columns**:
-  1. `💡 想法` — Raw ideas waiting for spec refinement.
-  2. `🛠️ TODO` — Ready specs & live agent runs colored by real-time OSC 7501 status.
-  3. `🔍 待检验` — Tasks with mandatory E2E visual proof triggers (`🎬 查看端到端截图/验证证据`).
-  4. `👑 已完成` — Verified Hall of Fame cards.
-- **Right Live Agent Stage (`layouts/lumi-board.json`)**: Keeps the active terminal tab split alongside the 4-column board with frosted macOS window blur (`window_blur: true`).
+- **Top Capsule Bar**: Chika badge (`mods/lumi-board/assets/chika-badge.png`), column filter pills (`四列全览`, `想法`, `TODO`, `待检验`, `已完成`), inline `Input` quick-idea capture (`+ 灵感`), and one-click `🎀 召唤千花桌宠` launcher.
+- **Four Equal-Width Vertical Kanban Columns**:
+  1. `想法` — Concise idea cards with `立项 →` dialog to draft technical specs and immediately dispatch a new agent terminal (`Claude Code`, `Codex`, `Antigravity`).
+  2. `TODO` — Active engineering specs synchronized with live Herdr `agents()` OSC 7501 status (`待开工`, `施工中`, `待确认`), `⌘ tN` terminal focus button, and `传图` / `提测` actions.
+  3. `待检验` — Native GPUI `image("mods/lumi-board/media/...")` E2E screenshot previews, `审阅 / 打回` lightbox overlay, and `✓ 通过` sign-off.
+  4. `已完成` — Verified Hall of Fame `EDITION #001` plaques with cycle time and cover thumbnails.
 
 ## How it behaves
 
-- **Live Agent Status Sync**: Matches each card's `workspace.herdrTerminalId` against `agents()`. `blocked` borders highlight in `theme().blocked` and switch Lumi's capsule quote to an urgent alert; `working` cards highlight in `theme().working`; `done` cards glow in `theme().done`.
-- **Click to Jump or Dispatch**: Clicking a card bound to a Herdr terminal runs `pane.focus { terminal }` immediately. Clicking an unassigned `ready` card in `TODO` runs `tab.new` to launch a coding agent with the card's task context.
-- **Gentle Background Polling**: Polls `http://127.0.0.1:43210/api/v1/cards` every 4000ms using `cx.timer.every` and pauses automatically while `window()?.visible === false`.
+- **Zero Web-Server Dependency**: Watches `~/.lumi/cards` natively via `watchFolder()` and executes `lumi` CLI (`ls --json`, `idea`, `spec`, `progress`, `verify`, `reject`, `approve`, `pet`) directly against `~/.lumi/`.
+- **Live Terminal Binding**: Matches `workspace.herdrTerminalId` against `agents()` for instant `blocked`/`working` border highlights; clicking a bound `TODO` card calls `run("pane.focus", { terminal })`, while `立项并拉起终端` calls `run("tab.new", { name, argv, task })`.
+- **Two-Way Sync with Standalone Desktop Pet (`LumiPet.app`)**: Creating ideas from the desktop pet immediately updates column 1 in Herdr; approving a card in Herdr triggers confetti and `+2 🍜` Ramen Coin rewards on the desktop pet.
 
 ## Built from
 
-- Layout `layouts/lumi-board.json`: `row` root (`window_blur: true`) combining `lumi-board` (`weight: 3`) with shipped `tabs` (`32px`) and active `tab` panes (`weight: 2`).
-- Mod `mods/lumi-board/main.js` & `mod.json`: Built with `gpui-kit` (`View`, `div`, `image`), `gpui-base` (`v_flex`, `h_flex`), and `herdr` (`agents`, `checking`, `openOverlay`, `run`, `theme`, `window`).
-- Art: `mods/lumi-board/assets/lumi-avatar.png`.
+- Mod `mods/lumi-board/main.js` & `mod.json`: Built strictly with `gpui-kit` (`View`, `div`, `image`), `gpui-base` (`v_flex`, `h_flex`, `Input`, `InputState`), and `herdr` (`agents`, `checking`, `closeOverlay`, `exec`, `home`, `notify`, `openOverlay`, `pickFiles`, `props`, `run`, `theme`, `watchFolder`).
+- Layout `layouts/lumi-board.json`: Optional side-by-side split layout (`window_blur: true`) pairing `lumi-board` (`weight: 3`) with live agent terminal panes (`weight: 2`).
 
-## Watch out
+## Install & Verify
 
-- `init()` guards network timers with `if (checking()) return;` so `herdr-app check` exits cleanly without dangling fetches.
-- Copy `assets/mascot/lumi-avatar.png` into `~/.config/herdr-app/mods/lumi-board/assets/lumi-avatar.png` when installing so GPUI resolves the relative home asset path.
-- Herdr GPUI mods cannot play `.mp4` videos inline; clicking E2E video cards opens full media verification in Lumi Studio Web/Desktop (`http://127.0.0.1:43210`).
-
-## Done when
-
-- `herdr-app check ~/.config/herdr-app/mods/lumi-board` passes with exit code 0.
-- Switching layout via `herdr-app do layout.switch '{"name":"lumi-board"}'` renders Lumi's capsule, the 4 columns, and live terminal pane side by side without `layout.error`.
+```bash
+bun run lumi herdr install
+bun run lumi herdr open
+herdr-app check ~/.config/herdr-app/mods/lumi-board
+```

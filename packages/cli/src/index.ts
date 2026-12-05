@@ -3,7 +3,11 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { LumiStore } from "@lumi-board/core";
-import type { AgentProvider, LumiColumn, TodoMicroState } from "@lumi-board/schema";
+import type {
+  AgentProvider,
+  LumiColumn,
+  TodoMicroState,
+} from "@lumi-board/schema";
 import { startLumiServer } from "@lumi-board/server";
 
 const REPO_ROOT = path.resolve(import.meta.dir, "../../..");
@@ -21,22 +25,26 @@ function hasFlag(args: string[], name: string): boolean {
 
 function printHelp(): void {
   console.log(`
-Lumi Board CLI v1.0.0 — Personal AI Engineering Studio
+Lumi CLI v1.2.0 — Chika Desktop Pet & Herdr Native Kanban Toolkit
 
 Usage:
-  lumi start [--port 43210] [--open]             Start local Studio daemon + WebSocket server
-  lumi ls [--column idea|todo|verify|done]       List cards across the 4 columns
-  lumi idea "<title>" [--summary "..."]          Capture a raw spark into Column 1 (想法)
-  lumi spec <code|id> --spec "..." [--agent agy] Promote card to Column 2 (TODO) with spec
-  lumi progress <code|id> --state building       Update TODO state (ready|building|blocked)
-  lumi verify <code|id> --media <path>           Attach E2E screenshot/video & move to 待检验
-  lumi approve <code|id> [--quote "..."]         Human sign-off to Column 4 (已完成 · 荣誉墙)
-  lumi herdr install                             Install native GPUI mod & layout into Herdr
-  lumi setup                                     Register Lumi MCP & Skill across local agents
+  lumi ls [--json] [--column idea|todo|verify|done]   List cards (supports JSON for Herdr/Pet)
+  lumi idea "<title>" [--summary "..."] [--tag x]     Capture raw spark into Column 1 (想法)
+  lumi spec <code|id> --spec "..." [--agent codex]    Promote card to Column 2 (TODO)
+  lumi progress <code|id> --state building [--pane t1] Update TODO state or Herdr terminal link
+  lumi verify <code|id> --media <path> [--caption ..] Attach E2E screenshot/video & move to 待检验
+  lumi reject <code|id> --reason "..."                Send card from 待检验 back to TODO:building
+  lumi approve <code|id> [--quote "..."]              Human sign-off to Column 4 (已完成 · 荣誉墙)
+  lumi archive <code|id>                              Move card to Icebox (冰封舱)
+  lumi pet [launch]                                   Launch standalone Chika Desktop Pet (LumiPet.app)
+  lumi herdr install                                  Install native GPUI Kanban mod & layout into Herdr
+  lumi herdr open                                     Open Lumi Kanban tab directly inside running Herdr
+  lumi setup                                          Register Lumi MCP & Skill across local agents
+  lumi start [--port 43210]                           (Optional) Start HTTP/WS bridge daemon
 `);
 }
 
-async function installHerdrIntegration(): Promise<void> {
+export async function installHerdrIntegration(store: LumiStore): Promise<void> {
   const herdrHome =
     process.env.HERDR_APP_HOME ?? path.join(os.homedir(), ".config/herdr-app");
   const srcMod = path.join(REPO_ROOT, "integrations/herdr/mods/lumi-board");
@@ -59,13 +67,60 @@ async function installHerdrIntegration(): Promise<void> {
     path.join(srcMod, "mod.json"),
     path.join(destMod, "mod.json"),
   );
-  fs.copyFileSync(
-    path.join(REPO_ROOT, "assets/mascot/lumi-avatar.png"),
-    path.join(destMod, "assets/lumi-avatar.png"),
-  );
+  const avatarSrc = fs.existsSync(
+    path.join(REPO_ROOT, "apps/pet/src/assets/chika-wave.png"),
+  )
+    ? path.join(REPO_ROOT, "apps/pet/src/assets/chika-wave.png")
+    : path.join(REPO_ROOT, "assets/mascot/lumi-avatar.png");
+  const avatarDest = path.join(destMod, "assets/chika-badge.png");
+  const tmpAvatar = path.join(os.tmpdir(), "lumi-chika-badge.png");
+  fs.copyFileSync(avatarSrc, tmpAvatar);
+  if (process.platform === "darwin") {
+    Bun.spawnSync(["/usr/bin/sips", "-Z", "128", tmpAvatar], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+  }
+  fs.copyFileSync(tmpAvatar, avatarDest);
+
+  // Mirror `~/.lumi/media` into real directory `mods/lumi-board/media` atomically
+  // (Herdr's Rust asset loader sandboxes `image("mods/...")` and watches file saves)
+  const mediaDir = path.join(destMod, "media");
+  try {
+    const lstat = fs.lstatSync(mediaDir);
+    if (lstat.isSymbolicLink() || lstat.isFile()) {
+      fs.unlinkSync(mediaDir);
+    }
+  } catch {
+    // Does not exist yet
+  }
+  fs.mkdirSync(mediaDir, { recursive: true });
+  if (fs.existsSync(store.mediaDir)) {
+    const tmpMedia = path.join(os.tmpdir(), `lumi-herdr-media-${process.pid}`);
+    fs.rmSync(tmpMedia, { recursive: true, force: true });
+    fs.cpSync(store.mediaDir, tmpMedia, { recursive: true, force: true });
+    if (process.platform === "darwin") {
+      for (const sub of fs.readdirSync(tmpMedia)) {
+        const subDir = path.join(tmpMedia, sub);
+        if (!fs.statSync(subDir).isDirectory()) continue;
+        for (const f of fs.readdirSync(subDir)) {
+          if (/\.(png|jpe?g|webp)$/i.test(f)) {
+            Bun.spawnSync(
+              ["/usr/bin/sips", "-Z", "720", path.join(subDir, f)],
+              { stdout: "ignore", stderr: "ignore" },
+            );
+          }
+        }
+      }
+    }
+    fs.cpSync(tmpMedia, mediaDir, { recursive: true, force: true });
+    fs.rmSync(tmpMedia, { recursive: true, force: true });
+  }
+
   fs.copyFileSync(srcLayout, destLayout);
 
-  console.log(`✓ Installed Herdr GPUI Mod -> ${destMod}`);
+  console.log(`✓ Installed Herdr GPUI Kanban Mod -> ${destMod}`);
+  console.log(`✓ Synced E2E Media Vault -> ${mediaDir}`);
   console.log(`✓ Installed Herdr Split Layout -> ${destLayout}`);
 
   const herdrAppBin = path.join(os.homedir(), ".local/bin/herdr-app");
@@ -96,7 +151,6 @@ async function setupAgentEcosystem(): Promise<void> {
     "integrations/skills/lumi-board/SKILL.md",
   );
 
-  // 1. Update workspace `.mcp.json` (portable) & Antigravity global `~/.gemini/config/mcp_config.json` (absolute)
   const targets: Array<{ path: string; cmd: string; entry: string }> = [
     {
       path: path.join(REPO_ROOT, ".mcp.json"),
@@ -131,7 +185,6 @@ async function setupAgentEcosystem(): Promise<void> {
     console.log(`✓ Registered lumi-board MCP in ${t.path}`);
   }
 
-  // 2. Install Portable Skill into Codex (`~/.codex/skills/lumi-board`) & OpenClaw (`~/.openclaw/workspace/skills/lumi-board`)
   const skillTargets = [
     path.join(os.homedir(), ".codex/skills/lumi-board/SKILL.md"),
     ...(fs.existsSync(path.join(os.homedir(), ".openclaw/workspace"))
@@ -160,19 +213,79 @@ async function main(): Promise<void> {
     return;
   }
 
+  const store = new LumiStore();
+  store.ensureSeeded(REPO_ROOT);
+
   if (cmd === "start") {
     const port = Number(getFlag(args, "--port") ?? 43210);
     const inst = startLumiServer({ port, repoRootDir: REPO_ROOT });
-    console.log(`✓ Lumi Board Studio live at ${inst.url}`);
-    console.log(`  Local Markdown vault: ${inst.store.cardsDir}`);
-    if (hasFlag(args, "--open") && process.platform === "darwin") {
-      Bun.spawn(["open", inst.url], { stdout: "ignore", stderr: "ignore" });
-    }
+    console.log(`✓ Lumi Daemon listening on ${inst.url}`);
     return;
   }
 
-  if (cmd === "herdr" && args[1] === "install") {
-    await installHerdrIntegration();
+  if (cmd === "herdr") {
+    const sub = args[1] ?? "open";
+    if (sub === "install") {
+      await installHerdrIntegration(store);
+      return;
+    }
+    if (sub === "open") {
+      const herdrAppBin = path.join(os.homedir(), ".local/bin/herdr-app");
+      let existingTabId: string | null = null;
+      try {
+        const lsProc = Bun.spawn([herdrAppBin, "ls"], {
+          stdout: "pipe",
+          stderr: "ignore",
+        });
+        const lsText = await new Response(lsProc.stdout).text();
+        await lsProc.exited;
+        const parsed = JSON.parse(lsText) as {
+          spaces?: Array<{
+            active?: boolean;
+            tabs?: Array<{ id: string; name?: string }>;
+          }>;
+        };
+        const activeSpace =
+          parsed.spaces?.find((s) => s.active) ?? parsed.spaces?.[0];
+        const found = activeSpace?.tabs?.find((t) => t.name === "Lumi 看板");
+        if (found?.id) existingTabId = found.id;
+      } catch {
+        // Fallback to creating a new tab
+      }
+
+      const proc = Bun.spawn(
+        existingTabId
+          ? [herdrAppBin, "do", "tab.select", JSON.stringify({ id: existingTabId })]
+          : [
+              herdrAppBin,
+              "do",
+              "tab.new",
+              JSON.stringify({ name: "Lumi 看板", mod: "lumi-board" }),
+            ],
+        { stdout: "pipe", stderr: "pipe" },
+      );
+      await proc.exited;
+      if (process.platform === "darwin") {
+        Bun.spawn(["open", "-a", "Herdr"], { stdout: "ignore", stderr: "ignore" });
+      }
+      console.log(
+        existingTabId
+          ? `✓ Focused existing Lumi Kanban tab (${existingTabId}) inside Herdr`
+          : "✓ Opened Lumi Kanban tab inside Herdr",
+      );
+      return;
+    }
+  }
+
+  if (cmd === "pet") {
+    const appBundle = path.join(REPO_ROOT, "apps/pet/dist/LumiPet.app");
+    if (fs.existsSync(appBundle)) {
+      Bun.spawn(["open", appBundle], { stdout: "ignore", stderr: "ignore" });
+      console.log(`✓ Launched Chika Desktop Pet (${appBundle})`);
+    } else {
+      console.error(`LumiPet.app not built yet. Run: bun run build:pet`);
+      process.exit(1);
+    }
     return;
   }
 
@@ -181,16 +294,46 @@ async function main(): Promise<void> {
     return;
   }
 
-  const store = new LumiStore();
-  store.ensureSeeded(REPO_ROOT);
-
   if (cmd === "ls" || cmd === "status") {
     const col = getFlag(args, "--column") as LumiColumn | undefined;
     const q = getFlag(args, "-q") ?? getFlag(args, "--query");
-    const cards = store.listCards({ column: col, q });
+    const includeIcebox = hasFlag(args, "--all") || col === "icebox";
+    const cards = store.listCards({ column: col, q, includeIcebox }).map((c) => {
+      // Backfill relative media path for older seeded cards so Herdr GPUI `image()` resolves directly
+      const evs = c.verification.evidence.map((ev) => ({
+        ...ev,
+        herdrRelPath:
+          ev.thumbnailUri ??
+          (ev.kind === "image" && ev.uri.startsWith("/api/v1/media/")
+            ? ev.uri.slice("/api/v1/media/".length)
+            : undefined),
+        absPath: ev.uri.startsWith("/api/v1/media/")
+          ? store.resolveMediaPath(ev.uri.slice("/api/v1/media/".length))
+          : undefined,
+      }));
+      return {
+        ...c,
+        verification: { ...c.verification, evidence: evs },
+      };
+    });
     const stats = store.getStats();
+
+    if (hasFlag(args, "--json")) {
+      console.log(
+        JSON.stringify({
+          ok: true,
+          dataDir: store.dataDir,
+          cardsDir: store.cardsDir,
+          mediaDir: store.mediaDir,
+          stats,
+          cards,
+        }),
+      );
+      return;
+    }
+
     console.log(
-      `Lumi Board · 想法:${stats.counts.idea}  TODO:${stats.counts.todo}  待检验:${stats.counts.verify}  已完成:${stats.counts.done} (Avg ${stats.avgCycleMinutes}m)\n`,
+      `Lumi Board · 想法:${stats.counts.idea}  TODO:${stats.counts.todo}  待检验:${stats.counts.verify}  已完成:${stats.counts.done}\n`,
     );
     for (const c of cards) {
       const stateTag =
@@ -214,10 +357,14 @@ async function main(): Promise<void> {
     const card = store.createIdea({
       title,
       summary,
-      sourceNote: "lumi CLI",
+      sourceNote: getFlag(args, "--source") ?? "Lumi",
       tags: tagsRaw ? tagsRaw.split(",").map((t) => t.trim()) : [],
     });
-    console.log(`✓ Created [${card.code}] in 想法: ${card.title}`);
+    if (hasFlag(args, "--json")) {
+      console.log(JSON.stringify({ ok: true, card }));
+    } else {
+      console.log(`✓ Created [${card.code}] in 想法: ${card.title}`);
+    }
     return;
   }
 
@@ -229,11 +376,18 @@ async function main(): Promise<void> {
       process.exit(1);
     }
     const agent = getFlag(args, "--agent") as AgentProvider | undefined;
+    const agentName = getFlag(args, "--agent-name") ?? agent;
     const branch = getFlag(args, "--branch");
     const pane = getFlag(args, "--pane");
+    const checklistRaw = getFlag(args, "--checklist");
     const res = store.draftSpec(id, {
       specMarkdown: spec,
-      assignee: agent ? { provider: agent, displayName: agent } : undefined,
+      checklist: checklistRaw
+        ? checklistRaw.split("|").map((s) => s.trim()).filter(Boolean)
+        : undefined,
+      assignee: agent
+        ? { provider: agent, displayName: agentName ?? agent }
+        : undefined,
       workspace: { branch, herdrTerminalId: pane },
     });
     if (!res.ok) {
@@ -246,51 +400,78 @@ async function main(): Promise<void> {
 
   if (cmd === "progress") {
     const id = args[1];
-    const state = getFlag(args, "--state") as TodoMicroState | undefined;
-    if (!id || !state) {
-      console.error("Usage: lumi progress <code|id> --state ready|building|blocked");
+    if (!id) {
+      console.error("Usage: lumi progress <code|id> [--state ready|building|blocked] [--pane t1]");
       process.exit(1);
     }
-    const updated = store.updateCard(id, {
-      todoState: state,
-      blockedReason: getFlag(args, "--reason"),
-      workspace: {
-        branch: getFlag(args, "--branch"),
-        herdrTerminalId: getFlag(args, "--pane"),
-      },
-    });
-    if (!updated) {
+    const existing = store.getCard(id);
+    if (!existing) {
       console.error(`✗ Card not found: ${id}`);
       process.exit(1);
     }
-    console.log(`✓ Updated [${updated.code}] -> TODO:${updated.todoState}`);
+    const state = (getFlag(args, "--state") ?? existing.todoState) as
+      | TodoMicroState
+      | undefined;
+    const agent = getFlag(args, "--agent") as AgentProvider | undefined;
+    const updated = store.updateCard(id, {
+      todoState: state,
+      blockedReason: getFlag(args, "--reason") ?? existing.blockedReason,
+      assignee: agent
+        ? {
+            provider: agent,
+            displayName: getFlag(args, "--agent-name") ?? agent,
+          }
+        : existing.assignee,
+      workspace: {
+        branch: getFlag(args, "--branch") ?? existing.workspace?.branch,
+        herdrTerminalId:
+          getFlag(args, "--pane") ?? existing.workspace?.herdrTerminalId,
+      },
+    });
+    console.log(`✓ Updated [${updated?.code}]`);
     return;
   }
 
   if (cmd === "verify") {
     const id = args[1];
     const media = getFlag(args, "--media");
-    if (!id || !media) {
-      console.error(
-        "Usage: lumi verify <code|id> --media <screenshot-or-video-path> [--caption \"...\"]",
-      );
+    if (!id) {
+      console.error("Usage: lumi verify <code|id> [--media <screenshot-or-video-path>]");
       process.exit(1);
     }
-    const caption = getFlag(args, "--caption") ?? path.basename(media);
-    const repro = getFlag(args, "--cmd");
-    const agent = (getFlag(args, "--agent") ?? "other") as AgentProvider;
-    store.attachEvidenceFromFile(id, {
-      filePath: media,
-      caption,
-      reproduceCommand: repro,
-      capturedBy: agent,
-    });
+    if (media) {
+      const caption = getFlag(args, "--caption") ?? path.basename(media);
+      const repro = getFlag(args, "--cmd");
+      const agent = (getFlag(args, "--agent") ?? "human") as AgentProvider;
+      store.attachEvidenceFromFile(id, {
+        filePath: media,
+        caption,
+        reproduceCommand: repro,
+        capturedBy: agent,
+      });
+    }
     const res = store.transitionColumn(id, "verify", "agent");
     if (!res.ok) {
       console.error(`✗ [${res.code}] ${res.message}`);
       process.exit(1);
     }
-    console.log(`✓ Submitted [${res.card.code}] -> 待检验 (visual proof archived)`);
+    console.log(`✓ Submitted [${res.card.code}] -> 待检验`);
+    return;
+  }
+
+  if (cmd === "reject") {
+    const id = args[1];
+    const reason = getFlag(args, "--reason") ?? "视觉细节需微调";
+    if (!id) {
+      console.error("Usage: lumi reject <code|id> --reason \"...\"");
+      process.exit(1);
+    }
+    const card = store.rejectVerification(id, { reason });
+    if (!card) {
+      console.error(`✗ Card not found: ${id}`);
+      process.exit(1);
+    }
+    console.log(`✓ Rejected [${card.code}] -> TODO:building`);
     return;
   }
 
@@ -310,6 +491,14 @@ async function main(): Promise<void> {
     console.log(
       `✓ Minted Edition ${res.card.trophy?.editionNumber} [${res.card.code}] -> 已完成`,
     );
+    return;
+  }
+
+  if (cmd === "archive") {
+    const id = args[1];
+    if (!id) process.exit(1);
+    store.transitionColumn(id, "icebox", "human");
+    console.log(`✓ Archived ${id} -> Icebox`);
     return;
   }
 
