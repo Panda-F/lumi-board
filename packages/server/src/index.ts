@@ -13,7 +13,6 @@ export interface CreateServerOptions {
   port?: number;
   hostname?: string;
   dataDir?: string;
-  webDistDir?: string;
   repoRootDir?: string;
 }
 
@@ -38,8 +37,6 @@ export function startLumiServer(options: CreateServerOptions = {}) {
   const hostname = options.hostname ?? "127.0.0.1";
   const repoRoot =
     options.repoRootDir ?? path.resolve(import.meta.dir, "../../..");
-  const webDistDir =
-    options.webDistDir ?? path.join(repoRoot, "apps/web/dist");
 
   const store = new LumiStore(options.dataDir);
   store.ensureSeeded(repoRoot);
@@ -440,25 +437,6 @@ export function startLumiServer(options: CreateServerOptions = {}) {
         const res = await syncWithMultica(store, body);
         if (res.ok) broadcast("board:updated");
         return json(res, res.ok ? 200 : 422);
-      }
-
-      // ─── Production Static Studio Hosting (`apps/web/dist`) ───
-      if (fs.existsSync(webDistDir)) {
-        const candidate = path.resolve(
-          webDistDir,
-          pathname === "/" ? "index.html" : pathname.slice(1),
-        );
-        if (
-          candidate.startsWith(path.resolve(webDistDir)) &&
-          fs.existsSync(candidate) &&
-          fs.statSync(candidate).isFile()
-        ) {
-          return new Response(Bun.file(candidate));
-        }
-        const indexHtml = path.join(webDistDir, "index.html");
-        if (fs.existsSync(indexHtml)) {
-          return new Response(Bun.file(indexHtml));
-        }
       }
 
       return json({ ok: false, error: "Route not found" }, 404);

@@ -113,6 +113,7 @@ export default class LumiBoardMod extends View {
 
     // Main Board State
     this.cards = [];
+    this.boardLoaded = false;
     this.stats = { counts: { idea: 0, todo: 0, verify: 0, done: 0 } };
     this.activeCol = "all";
     this.ideaFocused = false;
@@ -170,6 +171,7 @@ export default class LumiBoardMod extends View {
           const parsed = JSON.parse(res.stdout);
           if (Array.isArray(parsed.cards)) {
             this.cards = parsed.cards;
+            this.boardLoaded = true;
             this.stats = parsed.stats ?? this.stats;
           }
         }
@@ -634,6 +636,26 @@ export default class LumiBoardMod extends View {
         ? COLUMNS
         : COLUMNS.filter((c) => c.key === this.activeCol);
 
+    // Sliding iOS Segmented Pill geometry for native GPUI `.spring("left")` & `.spring("width")`
+    const segTabs = [
+      { key: "all", label: "四列全览", w: 68 },
+      { key: "idea", label: "想法", w: 46 },
+      { key: "todo", label: "TODO", w: 54 },
+      { key: "verify", label: "待检验", w: 56 },
+      { key: "done", label: "已完成", w: 56 },
+    ];
+    let pillLeft = 3;
+    let pillWidth = 68;
+    let cursorX = 3;
+    for (const st of segTabs) {
+      if (st.key === this.activeCol) {
+        pillLeft = cursorX;
+        pillWidth = st.w;
+        break;
+      }
+      cursorX += st.w + 2;
+    }
+
     return v_flex()
       .id("lumi-board-root")
       .size_full()
@@ -642,7 +664,7 @@ export default class LumiBoardMod extends View {
       .gap(10)
       .text_size(13)
       .child(
-        // ─── Clean Top Capsule Bar: Title + Quick Idea Input + Pet Summon ───
+        // ─── Clean Top Capsule Bar: Breathing Chika + Sliding Segmented Control + Spring Input ───
         h_flex()
           .items_center()
           .justify_between()
@@ -652,11 +674,21 @@ export default class LumiBoardMod extends View {
               .items_center()
               .gap(8)
               .child(
-                image("mods/lumi-board/assets/chika-badge.png")
+                div()
+                  .id("chika-header-float")
+                  .relative()
                   .w(26)
                   .h(26)
-                  .rounded(13)
-                  .flex_none(),
+                  .flex()
+                  .flex_none()
+                  .loop("top", { from: 1, to: -1.5, period: 2800 })
+                  .child(
+                    image("mods/lumi-board/assets/chika-badge.png")
+                      .w(26)
+                      .h(26)
+                      .rounded(13)
+                      .flex_none(),
+                  ),
               )
               .child(
                 div()
@@ -667,46 +699,48 @@ export default class LumiBoardMod extends View {
               )
               .child(
                 h_flex()
-                  .gap(3)
-                  .pl(6)
+                  .id("seg-track")
+                  .relative()
+                  .ml(6)
+                  .p(3)
+                  .gap(2)
+                  .rounded(9)
+                  .bg(t.surface)
+                  .items_center()
                   .child(
                     div()
-                      .id("tab-all")
-                      .px(9)
-                      .p(4)
+                      .id("seg-active-pill")
+                      .absolute()
+                      .top(3)
+                      .left(pillLeft)
+                      .w(pillWidth)
+                      .h(24)
                       .rounded(7)
-                      .cursor_pointer()
-                      .bg(this.activeCol === "all" ? t.selected : t.surface)
-                      .text_size(11.5)
-                      .text_color(
-                        this.activeCol === "all" ? t.foreground : t.muted,
-                      )
-                      .on_click((_e, cx) => {
-                        this.activeCol = "all";
-                        cx.notify();
-                      })
-                      .child("四列全览"),
+                      .bg(t.selected)
+                      .spring("left", { response: 220, damping: 0.85 })
+                      .spring("width", { response: 220, damping: 0.88 }),
                   )
                   .children(
-                    COLUMNS.map((col) =>
+                    segTabs.map((st) =>
                       div()
-                        .id(`tab-${col.key}`)
-                        .px(9)
-                        .p(4)
+                        .id(`tab-${st.key}`)
+                        .relative()
+                        .w(st.w)
+                        .h(24)
                         .rounded(7)
+                        .flex()
+                        .items_center()
+                        .justify_center()
                         .cursor_pointer()
-                        .bg(
-                          this.activeCol === col.key ? t.selected : t.surface,
-                        )
                         .text_size(11.5)
                         .text_color(
-                          this.activeCol === col.key ? t.foreground : t.muted,
+                          this.activeCol === st.key ? t.foreground : t.muted,
                         )
                         .on_click((_e, cx) => {
-                          this.activeCol = col.key;
+                          this.activeCol = st.key;
                           cx.notify();
                         })
-                        .child(col.label),
+                        .child(st.label),
                     ),
                   ),
               ),
@@ -717,7 +751,9 @@ export default class LumiBoardMod extends View {
               .gap(6)
               .child(
                 div()
-                  .w(220)
+                  .id("quick-idea-spring-wrap")
+                  .w(this.ideaFocused ? 276 : 204)
+                  .spring("width", { response: 240, damping: 0.86 })
                   .child(
                     Input.new(this.ideaInput)
                       .h(30)
@@ -824,9 +860,12 @@ export default class LumiBoardMod extends View {
                 )
                 .child(
                   v_flex()
+                    .id(`lane-cards-${col.key}`)
                     .flex_1()
                     .min_h(0)
                     .gap(8)
+                    .opacity(this.boardLoaded ? 1 : 0.25)
+                    .transition("opacity", { duration: 220, easing: "ease-out" })
                     .overflow_y_scrollbar()
                     .children(
                       colCards.map((card) =>
@@ -939,6 +978,13 @@ export default class LumiBoardMod extends View {
                         : effectiveWorking
                           ? t.working
                           : t.dim,
+                    )
+                    .when(effectiveBlocked || effectiveWorking, (b) =>
+                      b.loop("opacity", {
+                        from: 0.48,
+                        to: 1,
+                        period: effectiveBlocked ? 1100 : 1700,
+                      }),
                     )
                     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
                     .on_click((_e, cx) => this.cycleTodoState(card, cx))

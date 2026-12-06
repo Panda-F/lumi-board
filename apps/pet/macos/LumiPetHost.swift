@@ -93,6 +93,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     private var hoverExitWorkItem: DispatchWorkItem?
     private var dragInitialOrigin: NSPoint = .zero
     private var dragInitialMouse: NSPoint = .zero
+    private var prevDragMouseX: CGFloat = 0
+    private var prevDragTimestamp: TimeInterval = 0
 
     private let panelWidth: CGFloat = 380
     private let panelHeight: CGFloat = 350
@@ -263,7 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 self.sendEventToWeb(["type": "hoverState", "hovered": false])
             }
             hoverExitWorkItem = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.32, execute: work)
         }
     }
 
@@ -299,6 +301,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 self.panel.ignoresMouseEvents = !hit
             }
             self.updateHoverState(hit)
+
+            // Normalized pointer offset relative to Chika's bust center (~x:290, y:245) for subtle 120Hz gaze/lean
+            let rx = max(-1.0, min(1.0, Double((localPt.x - 290.0) / 140.0)))
+            let ry = max(-1.0, min(1.0, Double((localPt.y - 245.0) / 140.0)))
+            self.sendEventToWeb(["type": "pointer", "rx": rx, "ry": ry, "dragging": false])
         }
     }
 
@@ -409,15 +416,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             panel.ignoresMouseEvents = false
             dragInitialOrigin = panel.frame.origin
             dragInitialMouse = NSEvent.mouseLocation
+            prevDragMouseX = dragInitialMouse.x
+            prevDragTimestamp = ProcessInfo.processInfo.systemUptime
+            sendEventToWeb(["type": "pointer", "rx": 0, "ry": -0.3, "dragVx": 0, "dragging": true])
 
         case "dragUpdate":
             guard isDragging else { break }
             let cur = NSEvent.mouseLocation
+            let now = ProcessInfo.processInfo.systemUptime
+            let dt = max(0.008, now - prevDragTimestamp)
+            let vx = Double(cur.x - prevDragMouseX) / dt
+            prevDragMouseX = cur.x
+            prevDragTimestamp = now
+
             let nextOrigin = NSPoint(
                 x: dragInitialOrigin.x + (cur.x - dragInitialMouse.x),
                 y: dragInitialOrigin.y + (cur.y - dragInitialMouse.y)
             )
             panel.setFrameOrigin(nextOrigin)
+            sendEventToWeb(["type": "pointer", "rx": 0, "ry": -0.2, "dragVx": vx, "dragging": true])
 
         case "dragEnd":
             if isDragging {
@@ -425,6 +442,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 petState.originX = Double(panel.frame.origin.x)
                 petState.originY = Double(panel.frame.origin.y)
                 savePetState()
+                sendEventToWeb(["type": "dragLanded"])
             }
 
         case "focusInput":

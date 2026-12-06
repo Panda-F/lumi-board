@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+:root {
+  --spring-fluid: cubic-bezier(0.175, 0.885, 0.32, 1.075);
+  --ease-silk: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cross: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 html,
 body,
 #root {
@@ -24,13 +30,13 @@ body,
     rgba(255, 255, 255, 0.92) 0%,
     rgba(248, 250, 254, 0.84) 100%
   );
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(26px) saturate(195%);
+  -webkit-backdrop-filter: blur(26px) saturate(195%);
   box-shadow:
     inset 0 1.5px 0.5px rgba(255, 255, 255, 0.98),
     inset 0 -1px 0.5px rgba(255, 255, 255, 0.5),
     0 0 0 0.5px rgba(15, 23, 42, 0.12),
-    0 10px 24px -6px rgba(15, 23, 42, 0.18);
+    0 12px 28px -6px rgba(15, 23, 42, 0.18);
   color: #14161d;
 }
 
@@ -48,7 +54,7 @@ body,
     box-shadow:
       inset 0 1px 0.5px rgba(255, 255, 255, 0.24),
       0 0 0 0.5px rgba(255, 255, 255, 0.14),
-      0 12px 28px -6px rgba(0, 0, 0, 0.58);
+      0 14px 30px -6px rgba(0, 0, 0, 0.6);
     color: #f5f7fb;
   }
 
@@ -62,104 +68,105 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-/* Metal / CoreAnimation GPU-composited animations (never throttled in LSUIElement panels) */
-@keyframes petPopIn {
-  0% {
-    transform: translateY(5px) scale(0.96);
-  }
-  100% {
-    transform: translateY(0) scale(1);
-  }
+/* ─── Bidirectional Silky Enter & Exit Fluid Surfaces (Zero Hard Unmount!) ─── */
+.fluid-bubble {
+  transform-origin: 88% 100%;
+  transition:
+    opacity 320ms var(--ease-silk),
+    transform 440ms var(--spring-fluid),
+    filter 280ms var(--ease-silk);
+  will-change: opacity, transform, filter;
 }
 
-@keyframes petDockSlide {
-  0% {
-    transform: translateX(6px) scale(0.96);
-  }
-  100% {
-    transform: translateX(0) scale(1);
-  }
+.fluid-bubble[data-open="false"] {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.9);
+  filter: blur(4px);
+  pointer-events: none;
 }
 
-@keyframes petBreathe {
-  0%,
-  100% {
-    transform: translateY(0px) rotate(-1deg);
-  }
-  50% {
-    transform: translateY(-4.5px) rotate(1deg);
-  }
+.fluid-bubble[data-open="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0px);
+  pointer-events: auto;
 }
 
-@keyframes petChikaDance {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
-  }
-  20% {
-    transform: translate3d(-9px, -11px, 0) rotate(-5.5deg);
-  }
-  40% {
-    transform: translate3d(9px, -2px, 0) rotate(5.5deg);
-  }
-  60% {
-    transform: translate3d(-7px, -12px, 0) rotate(-4.5deg);
-  }
-  80% {
-    transform: translate3d(7px, -4px, 0) rotate(4.5deg);
-  }
+.fluid-dock-item {
+  transform-origin: 100% 65%;
+  transition:
+    opacity 300ms var(--ease-silk),
+    transform 430ms var(--spring-fluid),
+    filter 260ms var(--ease-silk);
+  will-change: opacity, transform, filter;
 }
 
-@keyframes petJellyImpulse {
-  0% {
-    transform: scale(1, 1) translateY(0);
-  }
-  28% {
-    transform: scale(1.09, 0.91) translateY(3px);
-  }
-  62% {
-    transform: scale(0.95, 1.06) translateY(-7px);
-  }
-  100% {
-    transform: scale(1, 1) translateY(0);
-  }
+.fluid-dock-item[data-open="false"] {
+  opacity: 0;
+  transform: translate3d(12px, 3px, 0) scale(0.88);
+  filter: blur(4px);
+  pointer-events: none;
 }
 
+.fluid-dock-item[data-open="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0px);
+  pointer-events: auto;
+}
+
+/* Tactile Spring Micro-Interactions on Dock Icons */
+.pet-dock-btn {
+  transition:
+    transform 300ms var(--spring-fluid),
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+.pet-dock-btn:hover {
+  transform: translate3d(0, -1.5px, 0) scale(1.14);
+}
+
+.pet-dock-btn:active {
+  transform: translate3d(0, 0.5px, 0) scale(0.88);
+  transition-duration: 110ms;
+}
+
+/* ─── Silky 5-Pose Cross-Dissolve + Subtle Spring Lift ─── */
+.chika-pose-layer {
+  transform-origin: 50% 94%;
+  transition:
+    opacity 380ms var(--ease-cross),
+    transform 480ms var(--ease-silk);
+  will-change: opacity, transform;
+}
+
+.chika-pose-layer[data-active="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0px, 0) scale(1);
+}
+
+.chika-pose-layer[data-active="false"] {
+  opacity: 0;
+  transform: translate3d(0, 5px, 0) scale(0.968);
+}
+
+/* Floating Emote Particle */
 @keyframes petEmoteFloat {
   0% {
     opacity: 0;
-    transform: translateY(6px) scale(0.75);
+    transform: translate3d(0, 6px, 0) scale(0.72);
   }
-  25% {
+  22% {
     opacity: 1;
-    transform: translateY(-10px) scale(1.12);
+    transform: translate3d(0, -10px, 0) scale(1.14);
   }
   100% {
     opacity: 0;
-    transform: translateY(-34px) scale(0.95);
+    transform: translate3d(0, -38px, 0) scale(0.94);
   }
 }
 
-.anim-pop-in {
-  animation: petPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.anim-dock-slide {
-  animation: petDockSlide 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.anim-breathe {
-  animation: petBreathe 3.4s ease-in-out infinite;
-}
-
-.anim-chika-dance {
-  animation: petChikaDance 1.05s ease-in-out infinite;
-}
-
-.anim-jelly {
-  animation: petJellyImpulse 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 .anim-emote {
-  animation: petEmoteFloat 0.95s ease-out forwards;
+  animation: petEmoteFloat 1.05s var(--ease-silk) forwards;
 }

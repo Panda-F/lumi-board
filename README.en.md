@@ -1,37 +1,31 @@
 <div align="center">
 
-<img src="./assets/mascot/lumi-avatar.png" alt="Lumi Mascot" width="180" />
+<img src="./assets/mascot/lumi-avatar.png" alt="Lumi (Chika Fujiwara Desktop Pet)" width="156" />
 
-# Lumi Board 🎀
+# Lumi Board & Chika Desktop Pet
 
-**The AI-Era Personal Creative & Verification Kanban**
+**Standalone macOS Chika Fujiwara Desktop Pet (`LumiPet.app`) × Native Herdr GPUI 4-Column Kanban Plugin**
 
-*Apple Spatial Glass Precision × Meta Muse Playful Companion (Lumi 露米)*  
+*iOS 26 Liquid Glass & 120Hz Spring Physics × Zero-Daemon Herdr Rust GPUI Kanban (`mods/lumi-board`)*  
 *Built for Codex · Claude Code · Antigravity (AGY) · OpenClaw · Multica · Herdr*
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-FF6B9E.svg)](./LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-525866.svg)](./LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-0071E3.svg)](./CONTRIBUTING.md)
 
-[简体中文](./README.md) · [English](./README.en.md) · [Technical Architecture](./docs/TECHNICAL_ARCHITECTURE.md) · [Design System](./docs/DESIGN_SYSTEM.md)
+[简体中文](./README.md) · [English](./README.en.md) · [Technical Architecture](./docs/TECHNICAL_ARCHITECTURE.md) · [Herdr Plugin](./integrations/herdr/RECIPE.md)
 
 <br />
 
-<img src="./assets/mascot/lumi-board-hero.png" alt="Lumi Board Showcase" width="100%" />
+<img src="./assets/mascot/herdr-kanban-shot.png" alt="Herdr Native GPUI Kanban Live Capture" width="100%" />
 
 </div>
 
 ---
 
-## ✨ Overview
+## ✨ Dual-Core Architecture
 
-**Lumi Board** is an open-source, local-first personal Kanban studio designed for orchestrating parallel AI coding agents without losing creative clarity or shipping unverified UI changes:
-
-1. **💡 Idea (`想法`)** — Frictionless spark capture with one-click AI spec grooming.
-2. **🛠️ TODO (`方案与施工`)** — Approved technical specs paired with real-time `ready` / `building` / `blocked` agent pulses, Git worktree links, and Herdr terminal bindings.
-3. **🔍 Verify (`待检验`)** — **Schema-enforced Visual Proof-of-Work Gate**. Agents cannot enter this column without attaching real E2E screenshots or video recordings. Scrub frames on hover or send annotated frames straight back to the agent.
-4. **👑 Done (`已完成 · 荣誉墙`)** — **Human-only Hall of Fame**. Approving a task triggers Lumi's stamp ritual, minting a collectible holographic Trophy Card.
-
-See [docs/TECHNICAL_ARCHITECTURE.md](./docs/TECHNICAL_ARCHITECTURE.md) and [docs/DESIGN_SYSTEM.md](./docs/DESIGN_SYSTEM.md) for the full technical and visual specifications.
+1. **🎀 Standalone Chika Desktop Pet (`apps/pet` -> `LumiPet.app`)** — Swift 6 AppKit click-through floating companion with 120Hz damped-spring physics, cursor parallax, drag inertia, Chika Dance, Pomodoro timer, Ramen feeding, and 1-second Idea bubble synced to `~/.lumi/`.
+2. **📋 Native Herdr GPUI Kanban (`integrations/herdr/mods/lumi-board`)** — Zero-daemon 4-column board (`Idea` · `TODO` · `Verify` · `Done`) running natively inside Herdr's Rust GPUI engine with `gpui-kit` springs, live `agents()` terminal focus, E2E screenshot PoW gate, and Hall of Fame plaques.
 
 ## 📄 License
 

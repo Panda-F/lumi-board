@@ -23,13 +23,12 @@
   "scripts": {
     "start": "bun run packages/server/src/cli.ts",
     "dev:server": "bun --watch run packages/server/src/cli.ts",
-    "dev:web": "bun run --cwd=apps/web dev",
     "dev:pet": "bun run --cwd=apps/pet dev",
-    "build": "bun run --cwd=apps/web build",
+    "build": "bun run --cwd=apps/pet build",
     "build:pet": "bun run --cwd=apps/pet build",
     "pet": "bun run packages/cli/src/index.ts pet",
     "lumi": "bun run packages/cli/src/index.ts",
-    "typecheck": "apps/web/node_modules/.bin/tsc -p packages/schema/tsconfig.json && apps/web/node_modules/.bin/tsc -p packages/core/tsconfig.json && apps/web/node_modules/.bin/tsc -p packages/server/tsconfig.json && apps/web/node_modules/.bin/tsc -p packages/mcp/tsconfig.json && apps/web/node_modules/.bin/tsc -p packages/cli/tsconfig.json && bun run --cwd=apps/web typecheck && bun run --cwd=apps/pet typecheck",
+    "typecheck": "apps/pet/node_modules/.bin/tsc -p packages/schema/tsconfig.json && apps/pet/node_modules/.bin/tsc -p packages/core/tsconfig.json && apps/pet/node_modules/.bin/tsc -p packages/server/tsconfig.json && apps/pet/node_modules/.bin/tsc -p packages/mcp/tsconfig.json && apps/pet/node_modules/.bin/tsc -p packages/cli/tsconfig.json && bun run --cwd=apps/pet typecheck",
     "test": "bun test packages/core/src/core.test.ts",
     "herdr:check": "herdr-app check integrations/herdr/mods/lumi-board"
   },

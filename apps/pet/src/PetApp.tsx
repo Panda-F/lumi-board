@@ -34,26 +34,26 @@ const HEADPAT_LINES = [
   "今天会长也很努力呢，本书记给你加 100 分♪",
 ];
 
-const POKE_LINES: Array<{ pose: ChikaPose; line: string;ote: string }> = [
+const POKE_LINES: Array<{ pose: ChikaPose; line: string; emote: string }> = [
   {
     pose: "wave",
     line: "Don da Yo!（どんだよ！）书记千花随时待命♪",
-    ote: "♪",
+    emote: "♪",
   },
   {
     pose: "detective",
     line: "恋爱侦探千花观察中……你是不是又想开新坑啦？🔍",
-    ote: "🔍",
+    emote: "🔍",
   },
   {
     pose: "fan",
     line: "不带实机截图提测的任务，统统吃我一记纸折扇！啪！",
-    ote: "💢",
+    emote: "💢",
   },
   {
     pose: "idea",
     line: "有新灵感点左边的 💡 就能直接飞进 Herdr 看板哦！",
-    ote: "✨",
+    emote: "✨",
   },
 ];
 
@@ -61,16 +61,41 @@ function sendToHost(payload: Record<string, unknown>) {
   window.webkit?.messageHandlers?.lumiHost?.postMessage(payload);
 }
 
+interface SpringRigState {
+  // Vertical hop spring (px)
+  y: number;
+  vy: number;
+  // Squash & stretch spring (dimensionless delta: + means wider/shorter)
+  sq: number;
+  vSq: number;
+  // Rotational tilt spring (deg) + target from cursor/drag
+  rot: number;
+  vRot: number;
+  targetRot: number;
+  // Horizontal parallax spring (px) + target
+  px: number;
+  vPx: number;
+  targetPx: number;
+  // Smooth Chika Dance weight (0..1) so start/stop never snaps
+  danceWeight: number;
+  dancingTarget: number;
+  // Bubble micro-pulse spring when text updates while already open
+  bScale: number;
+  vbScale: number;
+}
+
 export const PetApp: React.FC = () => {
   const [pose, setPose] = useState<ChikaPose>("wave");
-  const [speech, setSpeech] = useState<string | null>(
+  const [speechOpen, setSpeechOpen] = useState(true);
+  const [displaySpeech, setDisplaySpeech] = useState<string>(
     "Don da Yo! 我是桌面千花书记，点我互动或打开 Herdr 看板吧♪",
   );
   const [speechAction, setSpeechAction] = useState<"openHerdr" | null>(null);
   const [hovered, setHovered] = useState(false);
   const [dancing, setDancing] = useState(false);
-  const [impulseTick, setImpulseTick] = useState(0);
-  const [emote, setEmote] = useState<string | null>(null);
+  const [emoteItem, setEmoteItem] = useState<{ id: number; glyph: string } | null>(
+    null,
+  );
 
   // VPet Companion Vitals
   const [xp, setXp] = useState(120);
@@ -88,41 +113,169 @@ export const PetApp: React.FC = () => {
   const [blockedCount, setBlockedCount] = useState(0);
   const [topTodoTitle, setTopTodoTitle] = useState<string>("");
 
-  // Mini Panels: Quick Idea Input / Pomodoro / RPS Mini-Game
+  // Mini Panels: Quick Idea Input / RPS Mini-Game
   const [activePanel, setActivePanel] = useState<"none" | "idea" | "rps">(
     "none",
   );
   const [ideaText, setIdeaText] = useState("");
-
-  // Pomodoro Focus State
   const [pomoLeftSec, setPomoLeftSec] = useState<number | null>(null);
 
-  // Refs for macOS click-through hit-box calculation
+  // Refs for macOS click-through hit-box calculation & 120Hz physics rig
   const petBoxRef = useRef<HTMLDivElement | null>(null);
+  const stageMotionRef = useRef<HTMLDivElement | null>(null);
   const bubbleRef = useRef<HTMLDivElement | null>(null);
+  const bubbleInnerRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
-  const panelRef = useRef<HTMLElement | null>(null);
+  const ideaFormRef = useRef<HTMLFormElement | null>(null);
+  const rpsBoxRef = useRef<HTMLDivElement | null>(null);
+  const ideaInputRef = useRef<HTMLInputElement | null>(null);
+
   const prevDoneRef = useRef<number | null>(null);
   const prevVerifyRef = useRef<number | null>(null);
   const pointerDownPos = useRef<{ x: number; y: number } | null>(null);
+  const pokeCounterRef = useRef(0);
+  const speechTimerRef = useRef<number | null>(null);
+
+  const rigRef = useRef<SpringRigState>({
+    y: 0,
+    vy: 0,
+    sq: 0,
+    vSq: 0,
+    rot: 0,
+    vRot: 0,
+    targetRot: 0,
+    px: 0,
+    vPx: 0,
+    targetPx: 0,
+    danceWeight: 0,
+    dancingTarget: 0,
+    bScale: 0,
+    vbScale: 0,
+  });
 
   const level = Math.floor(xp / 100) + 1;
 
+  const injectImpulse = useCallback(
+    (opts: { vy?: number; vSq?: number; vRot?: number }) => {
+      const r = rigRef.current;
+      if (opts.vy !== undefined) r.vy = Math.max(-280, Math.min(220, r.vy + opts.vy));
+      if (opts.vSq !== undefined) r.vSq = Math.max(-3.4, Math.min(3.4, r.vSq + opts.vSq));
+      if (opts.vRot !== undefined) r.vRot = Math.max(-90, Math.min(90, r.vRot + opts.vRot));
+    },
+    [],
+  );
+
   const popEmote = useCallback((glyph: string) => {
-    setEmote(glyph);
+    const id = Date.now() + Math.random();
+    setEmoteItem({ id, glyph });
     window.setTimeout(() => {
-      setEmote((c) => (c === glyph ? null : c));
+      setEmoteItem((cur) => (cur?.id === id ? null : cur));
     }, 1050);
   }, []);
 
   const say = useCallback(
     (nextPose: ChikaPose, text: string, action: "openHerdr" | null = null) => {
       setPose(nextPose);
-      setSpeech(text);
+      setDisplaySpeech(text);
       setSpeechAction(action);
+      setSpeechOpen((wasOpen) => {
+        if (wasOpen) {
+          rigRef.current.vbScale = 1.35;
+        }
+        return true;
+      });
+
+      if (speechTimerRef.current !== null) {
+        window.clearTimeout(speechTimerRef.current);
+      }
+      speechTimerRef.current = window.setTimeout(() => {
+        setSpeechOpen(false);
+      }, 6800);
     },
     [],
   );
+
+  // Sync dancing target into physics rig so transitions are 100% continuous
+  useEffect(() => {
+    rigRef.current.dancingTarget = dancing ? 1 : 0;
+  }, [dancing]);
+
+  // 120Hz ProMotion Damped Harmonic Spring Physics Loop (Zero React Re-renders!)
+  useEffect(() => {
+    let rafId = 0;
+    let lastTs = performance.now();
+    const startTs = lastTs;
+
+    const step = (now: number) => {
+      const dt = Math.min(0.032, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+      const elapsed = (now - startTs) / 1000;
+      const r = rigRef.current;
+
+      // 1. Smoothly blend Chika Dance weight (0 <-> 1) with exponential damper
+      const blendRate = r.dancingTarget > r.danceWeight ? 5.8 : 4.2;
+      r.danceWeight += (r.dancingTarget - r.danceWeight) * (1 - Math.exp(-blendRate * dt));
+
+      // 2. Vertical Hop Hooke's Law Spring (stiffness 260, damping 17.5)
+      const ay = -260 * r.y - 17.5 * r.vy;
+      r.vy += ay * dt;
+      r.y += r.vy * dt;
+
+      // 3. Jelly Squash & Stretch Spring (stiffness 310, damping 18.5)
+      const aSq = -310 * r.sq - 18.5 * r.vSq;
+      r.vSq += aSq * dt;
+      r.sq += r.vSq * dt;
+
+      // 4. Cursor Lean + Drag Pendulum Tilt Spring (stiffness 175, damping 15.5)
+      const aRot = 175 * (r.targetRot - r.rot) - 15.5 * r.vRot;
+      r.vRot += aRot * dt;
+      r.rot += r.vRot * dt;
+
+      // 5. Horizontal Parallax Spring (stiffness 160, damping 16)
+      const aPx = 160 * (r.targetPx - r.px) - 16 * r.vPx;
+      r.vPx += aPx * dt;
+      r.px += r.vPx * dt;
+
+      // 6. Dual-harmonic organic breathing + blended Chika Dance sway
+      const w = r.danceWeight;
+      const breathY =
+        (Math.sin(elapsed * 1.72) * -3.8 + Math.sin(elapsed * 3.44) * -0.55) *
+        (1 - w * 0.75);
+      const breathRot = Math.sin(elapsed * 1.72 - 0.55) * 1.12 * (1 - w * 0.75);
+
+      const dancePhase = elapsed * 5.6;
+      const danceX = Math.sin(dancePhase) * 9.5 * w;
+      const danceY = -Math.abs(Math.sin(dancePhase)) * 11.5 * w;
+      const danceRot = Math.sin(dancePhase) * 5.8 * w;
+      const danceSq = Math.cos(dancePhase * 2) * 0.028 * w;
+
+      const tx = r.px + danceX;
+      const ty = breathY + danceY + r.y;
+      const rot = breathRot + danceRot + r.rot;
+      const sx = Math.max(0.86, Math.min(1.16, 1 + r.sq + danceSq));
+      const sy = Math.max(0.86, Math.min(1.16, 1 - r.sq * 0.92 - danceSq * 0.85));
+
+      if (stageMotionRef.current) {
+        stageMotionRef.current.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+      }
+
+      // 7. Subtle elastic pulse on speech bubble content swap
+      if (Math.abs(r.bScale) > 0.0005 || Math.abs(r.vbScale) > 0.0005) {
+        const ab = -340 * r.bScale - 21 * r.vbScale;
+        r.vbScale += ab * dt;
+        r.bScale += r.vbScale * dt;
+        if (bubbleInnerRef.current) {
+          const bs = 1 + r.bScale;
+          bubbleInnerRef.current.style.transform = `scale(${bs.toFixed(4)})`;
+        }
+      }
+
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
+  }, []);
 
   // Pre-decode all 5 RGBA textures once
   useEffect(() => {
@@ -132,19 +285,28 @@ export const PetApp: React.FC = () => {
       img.decode?.().catch(() => {});
     }
     sendToHost({ type: "ready" });
+    speechTimerRef.current = window.setTimeout(() => {
+      setSpeechOpen(false);
+    }, 6800);
+    return () => {
+      if (speechTimerRef.current !== null) {
+        window.clearTimeout(speechTimerRef.current);
+      }
+    };
   }, []);
 
-  // Auto-hide speech bubble after 6.5s (unless Pomodoro/RPS active)
+  // Auto-focus input smoothly when Idea bubble opens
   useEffect(() => {
-    if (!speech) return;
-    const t = window.setTimeout(() => setSpeech(null), 6500);
-    return () => window.clearTimeout(t);
-  }, [speech, impulseTick]);
+    if (activePanel === "idea") {
+      const id = window.setTimeout(() => ideaInputRef.current?.focus(), 60);
+      return () => window.clearTimeout(id);
+    }
+  }, [activePanel]);
 
-  // Stop Chika Dance after 5.4s
+  // Stop Chika Dance smoothly after 5.6s
   useEffect(() => {
     if (!dancing) return;
-    const t = window.setTimeout(() => setDancing(false), 5400);
+    const t = window.setTimeout(() => setDancing(false), 5600);
     return () => window.clearTimeout(t);
   }, [dancing]);
 
@@ -158,6 +320,7 @@ export const PetApp: React.FC = () => {
       setAffinity((a) => Math.min(999, a + 10));
       sendToHost({ type: "reward", xpDelta: 30, ramenDelta: 2, affinityDelta: 10 });
       confetti({ particleCount: 35, spread: 55, origin: { x: 0.65, y: 0.65 } });
+      injectImpulse({ vy: -180, vSq: -2.2 });
       popEmote("🍅✨");
       say(
         "ramen",
@@ -169,11 +332,33 @@ export const PetApp: React.FC = () => {
       setPomoLeftSec((s) => (s !== null ? s - 1 : null));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [pomoLeftSec, popEmote, say]);
+  }, [pomoLeftSec, injectImpulse, popEmote, say]);
 
-  // Receive Live Kanban & Menu Events from Swift Host
+  // Receive Live Kanban, Pointer & Menu Events from Swift Host
   useEffect(() => {
     window.__onLumiHostEvent = (payload) => {
+      if (payload.type === "pointer") {
+        const r = rigRef.current;
+        if (payload.dragging) {
+          const vx = payload.dragVx ?? 0;
+          r.targetRot = Math.max(-9.5, Math.min(9.5, -vx * 0.012));
+          r.targetPx = Math.max(-4, Math.min(4, vx * 0.004));
+        } else {
+          const rx = payload.rx ?? 0;
+          r.targetRot = rx * 2.4;
+          r.targetPx = rx * 3.0;
+        }
+        return;
+      }
+
+      if (payload.type === "dragLanded") {
+        const r = rigRef.current;
+        r.targetRot = 0;
+        r.targetPx = 0;
+        injectImpulse({ vy: 95, vSq: 1.85 });
+        return;
+      }
+
       if (payload.petState) {
         setXp(payload.petState.xp);
         setAffinity(payload.petState.affinity);
@@ -191,7 +376,6 @@ export const PetApp: React.FC = () => {
           setBlockedCount(payload.blockedCount);
         }
 
-        // Detect live Kanban milestones!
         if (
           prevDoneRef.current !== null &&
           nextCounts.done > prevDoneRef.current
@@ -201,7 +385,7 @@ export const PetApp: React.FC = () => {
             spread: 65,
             origin: { x: 0.7, y: 0.7 },
           });
-          setImpulseTick((n) => n + 1);
+          injectImpulse({ vy: -210, vSq: -2.4, vRot: 28 });
           popEmote("🍜 +2");
           say(
             "ramen",
@@ -218,7 +402,7 @@ export const PetApp: React.FC = () => {
           prevVerifyRef.current !== null &&
           nextCounts.verify > prevVerifyRef.current
         ) {
-          setImpulseTick((n) => n + 1);
+          injectImpulse({ vy: -165, vSq: -1.9 });
           popEmote("🔍");
           say(
             "fan",
@@ -233,6 +417,10 @@ export const PetApp: React.FC = () => {
 
       if (payload.type === "hoverState" && typeof payload.hovered === "boolean") {
         setHovered(payload.hovered);
+        if (!payload.hovered) {
+          rigRef.current.targetRot = 0;
+          rigRef.current.targetPx = 0;
+        }
       }
 
       if (payload.type === "snapshotPreview") {
@@ -247,6 +435,7 @@ export const PetApp: React.FC = () => {
       if (payload.type === "menuCommand") {
         if (payload.command === "dance") {
           setDancing(true);
+          injectImpulse({ vy: -140, vSq: -1.6 });
           popEmote("♪ ♫");
           say("wave", "♪ ヨーイドン！チカっとチカ千花っ♡");
         } else if (payload.command === "idea") {
@@ -254,6 +443,7 @@ export const PetApp: React.FC = () => {
           sendToHost({ type: "focusInput", active: true });
         } else if (payload.command === "pomodoro") {
           setPomoLeftSec(25 * 60);
+          injectImpulse({ vy: -120, vSq: -1.4 });
           say(
             "detective",
             topTodoTitle
@@ -266,26 +456,28 @@ export const PetApp: React.FC = () => {
     return () => {
       window.__onLumiHostEvent = undefined;
     };
-  }, [popEmote, say, topTodoTitle]);
+  }, [injectImpulse, popEmote, say, topTodoTitle]);
 
-  // Continuously report exact interactive DOM rectangles to Swift for pixel-accurate click-through!
+  // Continuously report exact interactive DOM rectangles (only open surfaces!) to Swift
   useEffect(() => {
     const syncRects = () => {
       const rects: Array<{ x: number; y: number; w: number; h: number }> = [];
-      for (const el of [
+      const candidates: Array<HTMLElement | null> = [
         petBoxRef.current,
-        bubbleRef.current,
-        dockRef.current,
-        panelRef.current,
-      ]) {
+        speechOpen && activePanel === "none" ? bubbleRef.current : null,
+        hovered ? dockRef.current : null,
+        activePanel === "idea" ? ideaFormRef.current : null,
+        activePanel === "rps" ? rpsBoxRef.current : null,
+      ];
+      for (const el of candidates) {
         if (!el) continue;
         const r = el.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) {
           rects.push({
-            x: Math.floor(r.left) - 6,
-            y: Math.floor(r.top) - 6,
-            w: Math.ceil(r.width) + 12,
-            h: Math.ceil(r.height) + 12,
+            x: Math.floor(r.left) - 8,
+            y: Math.floor(r.top) - 8,
+            w: Math.ceil(r.width) + 16,
+            h: Math.ceil(r.height) + 16,
           });
         }
       }
@@ -293,21 +485,23 @@ export const PetApp: React.FC = () => {
     };
 
     syncRects();
-    const id = window.setInterval(syncRects, 120);
+    const id = window.setInterval(syncRects, 110);
     return () => window.clearInterval(id);
-  }, [speech, hovered, activePanel, pomoLeftSec, petScale]);
+  }, [speechOpen, hovered, activePanel, pomoLeftSec, petScale]);
 
   // Wellness & Idle Autonomous Soul Loop (every 45s subtle check)
   useEffect(() => {
     const id = window.setInterval(() => {
-      if (speech || activePanel !== "none" || pomoLeftSec !== null) return;
+      if (speechOpen || activePanel !== "none" || pomoLeftSec !== null) return;
       if (blockedCount > 0) {
+        injectImpulse({ vy: -120, vSq: -1.5 });
         say(
           "detective",
           `会长～有 ${blockedCount} 个终端正在等待确认，点我去 Herdr 看看？`,
           "openHerdr",
         );
       } else if (counts.verify > 0) {
+        injectImpulse({ vy: -110, vSq: -1.4 });
         say(
           "fan",
           `待检验列还有 ${counts.verify} 项产物没盖章哦，点我打开看板～`,
@@ -316,7 +510,7 @@ export const PetApp: React.FC = () => {
       }
     }, 45000);
     return () => window.clearInterval(id);
-  }, [speech, activePanel, pomoLeftSec, blockedCount, counts.verify, say]);
+  }, [speechOpen, activePanel, pomoLeftSec, blockedCount, counts.verify, injectImpulse, say]);
 
   const handlePetMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -329,6 +523,7 @@ export const PetApp: React.FC = () => {
       const dist = Math.hypot(ev.screenX - startX, ev.screenY - startY);
       if (!draggingStarted && dist > 4) {
         draggingStarted = true;
+        injectImpulse({ vy: -85, vSq: -1.3 });
         sendToHost({ type: "dragBegin" });
       }
       if (draggingStarted) {
@@ -359,25 +554,29 @@ export const PetApp: React.FC = () => {
 
     const rect = e.currentTarget.getBoundingClientRect();
     const relY = (e.clientY - rect.top) / rect.height;
-    setImpulseTick((n) => n + 1);
+    const relX = (e.clientX - rect.left) / rect.width - 0.5;
 
-    // Top 38% = Headpat (摸头杀)!
+    // Top 38% = Affectionate Headpat squish + sway!
     if (relY < 0.38) {
       const line =
         HEADPAT_LINES[Math.floor(Math.random() * HEADPAT_LINES.length)]!;
       setAffinity((a) => a + 2);
       sendToHost({ type: "reward", xpDelta: 5, ramenDelta: 0, affinityDelta: 2 });
+      injectImpulse({ vy: 95, vSq: 2.15, vRot: relX >= 0 ? 38 : -38 });
       popEmote("♡ +2");
       say("wave", line);
     } else {
-      const pick = POKE_LINES[impulseTick % POKE_LINES.length]!;
-      popEmote(pick.ote);
+      const idx = pokeCounterRef.current++;
+      const pick = POKE_LINES[idx % POKE_LINES.length]!;
+      injectImpulse({ vy: -185, vSq: -2.2, vRot: relX >= 0 ? -32 : 32 });
+      popEmote(pick.emote);
       say(pick.pose, pick.line);
     }
   };
 
   const handleFeedRamen = () => {
     if (ramenCoins <= 0) {
+      injectImpulse({ vy: -95, vRot: -35 });
       popEmote("🍜?");
       say(
         "fan",
@@ -388,7 +587,7 @@ export const PetApp: React.FC = () => {
     setRamenCoins((r) => r - 1);
     setAffinity((a) => a + 15);
     setXp((x) => x + 20);
-    setImpulseTick((n) => n + 1);
+    injectImpulse({ vy: -195, vSq: -2.35, vRot: 26 });
     sendToHost({ type: "reward", xpDelta: 20, ramenDelta: -1, affinityDelta: 15 });
     popEmote("🍜 ♡+15");
     say("ramen", "吸溜——！！特浓豚骨叉烧拉面太幸福啦！元气满满继续督工！");
@@ -404,11 +603,11 @@ export const PetApp: React.FC = () => {
     const draw = userMove === chikaMove;
 
     setActivePanel("none");
-    setImpulseTick((n) => n + 1);
 
     if (win) {
       setRamenCoins((r) => r + 1);
       setXp((x) => x + 15);
+      injectImpulse({ vy: -180, vSq: -2.1, vRot: -34 });
       sendToHost({ type: "reward", xpDelta: 15, ramenDelta: 1, affinityDelta: 5 });
       popEmote("🎉 +1🍜");
       say(
@@ -416,9 +615,11 @@ export const PetApp: React.FC = () => {
         `我出 ${chikaMove}！呜哇居然输给会长了……愿赌服输，送你 1 枚拉面币！`,
       );
     } else if (draw) {
+      injectImpulse({ vy: 75, vSq: 1.6 });
       popEmote("⚡");
       say("wave", `我也是 ${chikaMove}！心有灵犀平局～再来一局吗？`);
     } else {
+      injectImpulse({ vy: -150, vSq: -1.8, vRot: 30 });
       popEmote("♪");
       say("ramen", `哼哼～我出 ${chikaMove}！本书记大获全胜！快去写代码吧♪`);
     }
@@ -432,30 +633,36 @@ export const PetApp: React.FC = () => {
     setIdeaText("");
     setActivePanel("none");
     sendToHost({ type: "focusInput", active: false });
+    injectImpulse({ vy: -165, vSq: -1.9 });
     popEmote("✨");
     say("idea", `「${trimmed.slice(0, 16)}」已秒记入 Herdr 看板第一列！`, "openHerdr");
   };
 
   const urgentBadge = counts.verify + blockedCount;
+  const showBubble = speechOpen && activePanel === "none";
 
   return (
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      style={{ transform: `scale(${petScale})`, transformOrigin: "100% 100%" }}
-      className="flex h-full w-full flex-col items-end justify-end pr-4 pb-3"
+      style={{
+        transform: `scale(${petScale})`,
+        transformOrigin: "100% 100%",
+        transition: "transform 380ms cubic-bezier(0.16, 1, 0.3, 1)",
+      }}
+      className="relative flex h-full w-full flex-col items-end justify-end pr-4 pb-3"
     >
-      {/* ─── 1. Quick Idea Input or RPS Mini-Game Popover ─── */}
-      {activePanel === "idea" && (
+      {/* ─── 1. Top Floating Bubble Slot (Speech / Quick Idea / RPS — All Smoothly Mounted!) ─── */}
+      <div className="relative mb-2.5 flex w-full flex-col items-end justify-end">
+        {/* Quick Idea Input Pill */}
         <form
-          ref={(el) => {
-            panelRef.current = el;
-          }}
+          ref={ideaFormRef}
+          data-open={activePanel === "idea" ? "true" : "false"}
           onSubmit={submitIdea}
-          className="pet-glass anim-pop-in mb-2 flex w-[264px] items-center gap-1.5 rounded-full px-3 py-1.5"
+          className="pet-glass fluid-bubble absolute right-0 bottom-0 flex w-[264px] items-center gap-1.5 rounded-full px-3 py-1.5"
         >
           <input
-            autoFocus
+            ref={ideaInputRef}
             value={ideaText}
             onChange={(e) => setIdeaText(e.target.value)}
             onKeyDown={(e) => {
@@ -469,7 +676,7 @@ export const PetApp: React.FC = () => {
           />
           <button
             type="submit"
-            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-[#007AFF] text-white"
+            className="pet-dock-btn flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-[#007AFF] text-white"
           >
             <CornerDownLeft className="h-3 w-3" />
           </button>
@@ -479,158 +686,170 @@ export const PetApp: React.FC = () => {
               setActivePanel("none");
               sendToHost({ type: "focusInput", active: false });
             }}
-            className="cursor-pointer text-zinc-400 hover:text-zinc-600"
+            className="pet-dock-btn cursor-pointer text-zinc-400 hover:text-zinc-600"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </form>
-      )}
 
-      {activePanel === "rps" && (
+        {/* RPS Mini-Game Pill */}
         <div
-          ref={(el) => {
-            panelRef.current = el;
-          }}
-          className="pet-glass anim-pop-in mb-2 flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium"
+          ref={rpsBoxRef}
+          data-open={activePanel === "rps" ? "true" : "false"}
+          className="pet-glass fluid-bubble absolute right-0 bottom-0 flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium"
         >
           <span>跟千花猜拳:</span>
           {(["✊", "✌️", "✋"] as const).map((m) => (
             <button
               key={m}
               onClick={() => handlePlayRps(m)}
-              className="cursor-pointer rounded-full px-2 py-0.5 text-[15px] transition hover:scale-125 hover:bg-black/5"
+              className="pet-dock-btn cursor-pointer rounded-full px-2 py-0.5 text-[15px]"
             >
               {m}
             </button>
           ))}
         </div>
-      )}
 
-      {/* ─── 2. Speech Bubble ─── */}
-      {speech && activePanel === "none" && (
+        {/* Speech Bubble (Retains last text during silky fade-out!) */}
         <div
-          key={`bubble-${speech.slice(0, 12)}`}
           ref={bubbleRef}
+          data-open={showBubble ? "true" : "false"}
           onClick={() => {
             if (speechAction === "openHerdr") {
               sendToHost({ type: "openHerdrBoard" });
             }
-            setSpeech(null);
+            setSpeechOpen(false);
           }}
-          className="pet-glass anim-pop-in mb-2.5 max-w-[252px] cursor-pointer rounded-[18px] rounded-br-[6px] px-3.5 py-2.5 text-[12.5px] leading-[1.45] font-medium"
+          className="fluid-bubble cursor-pointer"
         >
-          <div>{speech}</div>
-          {speechAction === "openHerdr" && (
-            <div className="pet-accent mt-1 text-[11px] font-semibold">
-              ↗ 点击在 Herdr 中打开看板
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ─── 3. Main Interactive Stage: Radial Glass Dock + Chika Figure ─── */}
-      <div className="flex items-end">
-        {/* Hover Vitals + Radial Action Pill Dock */}
-        {hovered && (
           <div
-            ref={dockRef}
-            className="anim-dock-slide mr-2.5 mb-1.5 flex flex-col items-end gap-1.5"
+            ref={bubbleInnerRef}
+            className="pet-glass max-w-[252px] rounded-[18px] rounded-br-[6px] px-3.5 py-2.5 text-[12.5px] leading-[1.45] font-medium"
           >
-            {/* VPet Vitals Pill */}
-            <div className="pet-glass font-mono-num flex items-center gap-2 rounded-full px-2.5 py-1 text-[10.5px] font-semibold">
-              <span className="text-pink-400">Lv.{level}</span>
-              <span className="inline-flex items-center gap-0.5 text-rose-400">
-                <Heart className="h-2.5 w-2.5 fill-current" />
-                {affinity}
-              </span>
-              <span>🍜{ramenCoins}</span>
-            </div>
-
-            {/* 6 Desktop Pet Action Buttons */}
-            <div className="pet-glass grid grid-cols-3 gap-1 rounded-[16px] p-1.5">
-              <button
-                onClick={() => sendToHost({ type: "openHerdrBoard" })}
-                title={`打开 Herdr 看板 (待办 ${counts.todo} · 待检 ${counts.verify})`}
-                className="relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition hover:bg-[#007AFF]/20 hover:text-[#64D2FF]"
-              >
-                <Kanban className="h-3.5 w-3.5" />
-                {urgentBadge > 0 && (
-                  <span className="font-mono-num absolute -top-0.5 -right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#FF2D55] px-1 text-[9px] font-bold text-white">
-                    {urgentBadge}
-                  </span>
-                )}
-              </button>
-
-              <button
-                onClick={() => {
-                  setActivePanel((p) => (p === "idea" ? "none" : "idea"));
-                  sendToHost({ type: "focusInput", active: true });
-                }}
-                title="快速记灵感进第一列"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition hover:bg-amber-500/20 hover:text-amber-400"
-              >
-                <Lightbulb className="h-3.5 w-3.5" />
-              </button>
-
-              <button
-                onClick={() => {
-                  if (pomoLeftSec !== null) {
-                    setPomoLeftSec(null);
-                    say("wave", "番茄钟已暂停，随时再叫我伴读哦♪");
-                  } else {
-                    setPomoLeftSec(25 * 60);
-                    say(
-                      "detective",
-                      topTodoTitle
-                        ? `25 分钟伴读开始！专注攻克「${topTodoTitle.slice(0, 16)}」🔍`
-                        : "25 分钟番茄钟开始！千花陪你安静写代码 🔍",
-                    );
-                  }
-                }}
-                title={pomoLeftSec !== null ? "结束番茄钟" : "开启 25 分钟番茄钟伴读"}
-                className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition ${
-                  pomoLeftSec !== null
-                    ? "bg-[#FF2D55] text-white"
-                    : "hover:bg-rose-500/20 hover:text-rose-400"
-                }`}
-              >
-                <Timer className="h-3.5 w-3.5" />
-              </button>
-
-              <button
-                onClick={() => {
-                  setDancing(true);
-                  popEmote("♪ ♫");
-                  say("wave", "♪ ヨーイドン！チカっとチカ千花っ♡ 书记舞应援！");
-                }}
-                title="跳书记舞 ♪"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition hover:bg-pink-500/20 hover:text-pink-400"
-              >
-                <Music className="h-3.5 w-3.5" />
-              </button>
-
-              <button
-                onClick={handleFeedRamen}
-                title={`投喂拉面 (剩余 ${ramenCoins} 枚)`}
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition hover:bg-orange-500/20 hover:text-orange-400"
-              >
-                <Soup className="h-3.5 w-3.5" />
-              </button>
-
-              <button
-                onClick={() =>
-                  setActivePanel((p) => (p === "rps" ? "none" : "rps"))
-                }
-                title="猜拳赢拉面币"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition hover:bg-indigo-500/20 hover:text-indigo-400"
-              >
-                <Hand className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <div>{displaySpeech}</div>
+            {speechAction === "openHerdr" && (
+              <div className="pet-accent mt-1 text-[11px] font-semibold">
+                ↗ 点击在 Herdr 中打开看板
+              </div>
+            )}
           </div>
-        )}
+        </div>
+      </div>
 
-        {/* ─── Chika Animated Figure ─── */}
+      {/* ─── 2. Main Interactive Stage: Staggered Radial Glass Dock + Chika 120Hz Rig ─── */}
+      <div className="flex items-end">
+        {/* Bidirectional Staggered Hover Vitals + 6-Icon Radial Dock */}
+        <div
+          ref={dockRef}
+          data-open={hovered ? "true" : "false"}
+          className="mr-2.5 mb-1.5 flex flex-col items-end gap-1.5"
+        >
+          {/* VPet Vitals Pill */}
+          <div
+            data-open={hovered ? "true" : "false"}
+            style={{ transitionDelay: hovered ? "0ms" : "24ms" }}
+            className="pet-glass fluid-dock-item font-mono-num flex items-center gap-2 rounded-full px-2.5 py-1 text-[10.5px] font-semibold"
+          >
+            <span className="text-pink-400">Lv.{level}</span>
+            <span className="inline-flex items-center gap-0.5 text-rose-400">
+              <Heart className="h-2.5 w-2.5 fill-current" />
+              {affinity}
+            </span>
+            <span>🍜{ramenCoins}</span>
+          </div>
+
+          {/* 6 Desktop Pet Action Buttons */}
+          <div
+            data-open={hovered ? "true" : "false"}
+            style={{ transitionDelay: hovered ? "28ms" : "0ms" }}
+            className="pet-glass fluid-dock-item grid grid-cols-3 gap-1 rounded-[16px] p-1.5"
+          >
+            <button
+              onClick={() => sendToHost({ type: "openHerdrBoard" })}
+              title={`打开 Herdr 看板 (待办 ${counts.todo} · 待检 ${counts.verify})`}
+              className="pet-dock-btn relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-full hover:bg-[#007AFF]/20 hover:text-[#64D2FF]"
+            >
+              <Kanban className="h-3.5 w-3.5" />
+              {urgentBadge > 0 && (
+                <span className="font-mono-num absolute -top-0.5 -right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#FF2D55] px-1 text-[9px] font-bold text-white">
+                  {urgentBadge}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => {
+                const next = activePanel === "idea" ? "none" : "idea";
+                setActivePanel(next);
+                sendToHost({ type: "focusInput", active: next === "idea" });
+              }}
+              title="快速记灵感进第一列"
+              className="pet-dock-btn flex h-7 w-7 cursor-pointer items-center justify-center rounded-full hover:bg-amber-500/20 hover:text-amber-400"
+            >
+              <Lightbulb className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              onClick={() => {
+                if (pomoLeftSec !== null) {
+                  setPomoLeftSec(null);
+                  injectImpulse({ vy: 65, vSq: 1.3 });
+                  say("wave", "番茄钟已暂停，随时再叫我伴读哦♪");
+                } else {
+                  setPomoLeftSec(25 * 60);
+                  injectImpulse({ vy: -135, vSq: -1.6 });
+                  say(
+                    "detective",
+                    topTodoTitle
+                      ? `25 分钟伴读开始！专注攻克「${topTodoTitle.slice(0, 16)}」🔍`
+                      : "25 分钟番茄钟开始！千花陪你安静写代码 🔍",
+                  );
+                }
+              }}
+              title={pomoLeftSec !== null ? "结束番茄钟" : "开启 25 分钟番茄钟伴读"}
+              className={`pet-dock-btn flex h-7 w-7 cursor-pointer items-center justify-center rounded-full ${
+                pomoLeftSec !== null
+                  ? "bg-[#FF2D55] text-white"
+                  : "hover:bg-rose-500/20 hover:text-rose-400"
+              }`}
+            >
+              <Timer className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              onClick={() => {
+                setDancing((d) => !d);
+                injectImpulse({ vy: -150, vSq: -1.8 });
+                popEmote("♪ ♫");
+                say("wave", "♪ ヨーイドン！チカっとチカ千花っ♡ 书记舞应援！");
+              }}
+              title="跳书记舞 ♪"
+              className="pet-dock-btn flex h-7 w-7 cursor-pointer items-center justify-center rounded-full hover:bg-pink-500/20 hover:text-pink-400"
+            >
+              <Music className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              onClick={handleFeedRamen}
+              title={`投喂拉面 (剩余 ${ramenCoins} 枚)`}
+              className="pet-dock-btn flex h-7 w-7 cursor-pointer items-center justify-center rounded-full hover:bg-orange-500/20 hover:text-orange-400"
+            >
+              <Soup className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              onClick={() =>
+                setActivePanel((p) => (p === "rps" ? "none" : "rps"))
+              }
+              title="猜拳赢拉面币"
+              className="pet-dock-btn flex h-7 w-7 cursor-pointer items-center justify-center rounded-full hover:bg-indigo-500/20 hover:text-indigo-400"
+            >
+              <Hand className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* ─── Chika Continuous 120Hz Physics Figure ─── */}
         <div
           ref={petBoxRef}
           onMouseDown={handlePetMouseDown}
@@ -638,54 +857,43 @@ export const PetApp: React.FC = () => {
           className="relative flex h-[172px] w-[158px] cursor-grab flex-col items-center justify-end active:cursor-grabbing"
         >
           {/* Floating Emote Particle */}
-          {emote && (
+          {emoteItem && (
             <div
-              key={`${emote}-${impulseTick}`}
+              key={emoteItem.id}
               className="anim-emote pointer-events-none absolute top-0 right-2 z-30 text-[16px] font-bold text-pink-400 drop-shadow-sm"
             >
-              {emote}
+              {emoteItem.glyph}
             </div>
           )}
 
-          {/* Jelly Impulse + Continuous Breathing / Chika Dance */}
+          {/* Persistent Stage Driven by 120Hz Hooke's Law Spring Loop (Never Remounted!) */}
           <div
-            key={`imp-${impulseTick}`}
-            className={`relative z-10 mb-3.5 h-[146px] w-[146px] ${
-              impulseTick > 0 ? "anim-jelly" : ""
-            }`}
-            style={{ transformOrigin: "50% 96%" }}
+            ref={stageMotionRef}
+            style={{
+              transformOrigin: "50% 95%",
+              clipPath: "inset(-28px -28px 0px -28px round 0 0 28px 28px)",
+              willChange: "transform",
+            }}
+            className="relative z-10 mb-3.5 h-[146px] w-[146px]"
           >
-            <div
-              style={{
-                transformOrigin: "50% 95%",
-                clipPath: "inset(-24px -24px 0px -24px round 0 0 28px 28px)",
-              }}
-              className={`relative h-full w-full ${
-                dancing ? "anim-chika-dance" : "anim-breathe"
-              }`}
-            >
-              {(Object.entries(POSE_SOURCES) as Array<[ChikaPose, string]>).map(
-                ([key, src]) => (
-                  <img
-                    key={key}
-                    src={src}
-                    alt={`Chika ${key}`}
-                    decoding="sync"
-                    loading="eager"
-                    draggable={false}
-                    className="pointer-events-none absolute inset-0 h-full w-full object-contain object-bottom drop-shadow-[0_10px_18px_rgba(15,23,42,0.25)] transition-opacity duration-150"
-                    style={{
-                      opacity: key === pose ? 1 : 0,
-                      willChange: "opacity",
-                    }}
-                  />
-                ),
-              )}
-            </div>
+            {(Object.entries(POSE_SOURCES) as Array<[ChikaPose, string]>).map(
+              ([key, src]) => (
+                <img
+                  key={key}
+                  src={src}
+                  alt={`Chika ${key}`}
+                  data-active={key === pose ? "true" : "false"}
+                  decoding="sync"
+                  loading="eager"
+                  draggable={false}
+                  className="chika-pose-layer pointer-events-none absolute inset-0 h-full w-full object-contain object-bottom drop-shadow-[0_10px_18px_rgba(15,23,42,0.25)]"
+                />
+              ),
+            )}
           </div>
 
-          {/* Liquid Glass Nameplate Pedestal (z-20 cleanly in front of bust lower edge) */}
-          <div className="pet-glass pointer-events-none absolute bottom-0 z-20 flex h-7 min-w-[126px] items-center justify-center gap-1.5 rounded-full px-3.5 text-[11px] font-semibold">
+          {/* Liquid Glass Nameplate Pedestal */}
+          <div className="pet-glass pointer-events-none absolute bottom-0 z-20 flex h-7 min-w-[126px] items-center justify-center gap-1.5 rounded-full px-3.5 text-[11px] font-semibold transition-all duration-300">
             {pomoLeftSec !== null ? (
               <span className="font-mono-num text-[#FF375F]">
                 🍅 {Math.floor(pomoLeftSec / 60)}:

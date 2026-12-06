@@ -270,7 +270,7 @@ trophy:
 - **Phase 0 · Foundation & Design Language（当前阶段）**
   确立完整技术架构、Apple × Meta Muse 视觉规范、Lumi（露米）角色设定与多状态立绘、核心协议 Schema、Herdr 原生插件原型与开源仓库标准基建。
 - **Phase 1 · Local Core & Apple-Grade Studio MVP**
-  实现 `@lumi-board/core`（Markdown + SQLite 双擎与状态门禁）、`@lumi-board/server`（本地 HTTP/WS 服务）与 `apps/web` 四列丝滑看板（含 E2E 截图/视频拖拽预览与 Lumi 灵动伴侣气泡）。
+  实现 `@lumi-board/core`（Markdown + SQLite 双擎与状态门禁）、`apps/pet`（独立 macOS 透明穿透千花桌宠 `LumiPet.app`）与 `integrations/herdr/mods/lumi-board`（Herdr 原生 Rust GPUI 四列看板插件）。
 - **Phase 2 · Universal Agent Protocol (MCP + CLI + Skills)**
   发布 `@lumi-board/mcp` 与 `lumi` CLI，内置一键配置命令 `lumi setup codex|claude|agy|openclaw`，实现 Proof-of-Work 强制提测门禁与批注打回闭环。
 - **Phase 3 · Herdr Native GPUI Mod & Multica Bridge**

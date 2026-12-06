@@ -780,10 +780,10 @@ export class LumiStore {
     if (this.listCards({ includeIcebox: true }).length > 0) return;
 
     const heroShot = repoRootDir
-      ? path.join(repoRootDir, "assets/mascot/lumi-board-hero.png")
+      ? path.join(repoRootDir, "assets/mascot/herdr-kanban-shot.png")
       : null;
     const darkShot = repoRootDir
-      ? path.join(repoRootDir, "assets/mascot/lumi-board-dark.png")
+      ? path.join(repoRootDir, "assets/mascot/lumi-pet-shot.png")
       : null;
 
     // 1. Seed Ideas

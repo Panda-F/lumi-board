@@ -23,5 +23,9 @@ interface Window {
     };
     command?: string;
     hovered?: boolean;
+    rx?: number;
+    ry?: number;
+    dragVx?: number;
+    dragging?: boolean;
   }) => void;
 }

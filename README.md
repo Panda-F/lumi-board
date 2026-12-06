@@ -99,8 +99,7 @@ lumi approve LUMI-107                                       # 人类终审盖章
 ```text
 lumi-board/
 ├── apps/
-│   ├── pet/                  # @lumi-board/pet：Swift 6 AppKit 透明穿透宿主 + Liquid Glass 独立千花桌宠 (LumiPet.app)
-│   └── web/                  # @lumi-board/web：可选独立 Web Studio 画布（支持 HTTP 206 视频逐帧刮擦）
+│   └── pet/                  # @lumi-board/pet：Swift 6 AppKit 透明穿透宿主 + 120Hz 物理弹簧独立千花桌宠 (LumiPet.app)
 ├── integrations/
 │   ├── herdr/                # 主力看板界面：Herdr 原生 Rust GPUI (`gpui-kit`) 四列看板插件与分屏布局
 │   └── skills/lumi-board/    # 跨平台通用 SKILL.md（Codex / Claude Code / AGY / OpenClaw）
