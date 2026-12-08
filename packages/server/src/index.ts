@@ -35,11 +35,8 @@ function json(data: unknown, status = 200): Response {
 export function startLumiServer(options: CreateServerOptions = {}) {
   const port = options.port ?? Number(process.env.LUMI_PORT ?? 43210);
   const hostname = options.hostname ?? "127.0.0.1";
-  const repoRoot =
-    options.repoRootDir ?? path.resolve(import.meta.dir, "../../..");
 
   const store = new LumiStore(options.dataDir);
-  store.ensureSeeded(repoRoot);
 
   const wsClients = new Set<Bun.ServerWebSocket<unknown>>();
 

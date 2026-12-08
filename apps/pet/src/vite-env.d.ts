@@ -10,6 +10,7 @@ interface Window {
   };
   __onLumiHostEvent?: (payload: {
     type: string;
+    locale?: "en" | "zh";
     stats?: {
       counts: { idea: number; todo: number; verify: number; done: number };
     };

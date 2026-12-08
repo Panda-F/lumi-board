@@ -4,22 +4,22 @@
 
 # Lumi Board & Chika Desktop Pet
 
-**独立千花书记 macOS 透明穿透桌宠 × Herdr 原生 Rust GPUI 四列个人看板**
+**Standalone macOS Chika Fujiwara Desktop Pet (`LumiPet.app`) × Native Herdr GPUI 4-Column Kanban Plugin**
 
-*桌面常驻灵动伴侣（`LumiPet.app`） + 终端工作流内的 120fps 原生看板插件（`mods/lumi-board`）*  
-*共享 `~/.lumi/` 双模事实源 · 原生打通 Codex · Claude Code · Antigravity (AGY) · OpenClaw · Multica*
+*120Hz Damped-Spring Floating Companion + Zero-Daemon Rust GPUI Kanban inside Herdr (`mods/lumi-board`)*  
+*Local-First `~/.lumi/` Markdown & SQLite Vault · Native MCP & Skill Bridge for Codex · Claude Code · Antigravity (AGY) · OpenClaw · Multica*
 
-[![Release](https://img.shields.io/badge/Release-v1.2.0-111318.svg)](https://github.com/Panda-F/lumi-board/releases)
+[![Release](https://img.shields.io/badge/Release-v1.3.0-111318.svg)](https://github.com/Panda-F/lumi-board/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-525866.svg)](./LICENSE)
-[![macOS Pet](https://img.shields.io/badge/macOS_Pet-Swift_AppKit_%2B_Liquid_Glass-FF375F.svg)](./apps/pet/macos/LumiPetHost.swift)
-[![Herdr Plugin](https://img.shields.io/badge/Herdr-Native_GPUI_Plugin-059669.svg)](./integrations/herdr/RECIPE.md)
+[![macOS Pet](https://img.shields.io/badge/macOS_Pet-Swift_6_AppKit_%2B_120Hz_Springs-FF375F.svg)](./apps/pet/macos/LumiPetHost.swift)
+[![Herdr Plugin](https://img.shields.io/badge/Herdr-Native_Rust_GPUI_Plugin-059669.svg)](./integrations/herdr/RECIPE.md)
 [![Agent Protocol](https://img.shields.io/badge/Protocol-MCP_%2B_CLI_%2B_Skill-2563EB.svg)](./packages/mcp/src/index.ts)
 
-[简体中文](./README.md) · [English](./README.en.md) · [技术架构白皮书](./docs/TECHNICAL_ARCHITECTURE.md) · [视觉与物理动效规范](./docs/DESIGN_SYSTEM.md) · [Herdr 插件说明](./integrations/herdr/RECIPE.md)
+**English** · [简体中文](./README.zh-CN.md) · [Herdr Plugin Guide](./integrations/herdr/RECIPE.md) · [Architecture Spec (中文)](./docs/TECHNICAL_ARCHITECTURE.md) · [Design System (中文)](./docs/DESIGN_SYSTEM.md)
 
 <br />
 
-<img src="./assets/mascot/herdr-kanban-shot.png" alt="Herdr Native GPUI 4-Column Kanban Live Capture" width="100%" />
+<img src="./assets/mascot/herdr-kanban-shot.png" alt="Herdr Native Rust GPUI 4-Column Kanban Live Capture" width="100%" />
 
 <br /><br />
 
@@ -29,89 +29,94 @@
 
 ---
 
-## 1. 双核产品形态：独立桌宠 + Herdr 原生看板插件
+## 1. Dual-Core Architecture
 
-1. **独立藤原千花 macOS 桌宠（`apps/pet` -> `LumiPet.app`）**
-   - **真像素级鼠标穿透**：基于 Swift 6 `NSPanel (.nonactivatingPanel)` + 30Hz 全局命中矩阵检测，透明背景 100% 穿透不挡代码编辑器，鼠标移至千花身上瞬间弹出 **iOS 26 Liquid Glass 六宫格悬浮舱**。
-   - **有灵魂的社区级桌宠玩法**：顶部菜单栏 `🎀` 驻留、任意拖拽记忆坐标、摸头杀（上 38% 区域加好感 ♡）与戳一戳互动、**书记舞 (`Chika Dance`)**、`Lv. / ♡ 好感 / 🍜 拉面币` 养成投喂、猜拳小游戏、**25 分钟卡片伴读番茄钟**、1 秒气泡记灵感，以及看板通关撒花播报。
-2. **零服务依赖的 Herdr 原生 GPUI 四列插件（`integrations/herdr/mods/lumi-board`）**
-   - 直接通过 `watchFolder("~/.lumi/cards")` + `lumi ls --json` 毫秒级读写本地 Markdown/SQLite，无需后台常驻 Web 服务即可独立运行。
-   - 原生支持顶部快速记灵感、立项 Spec 弹窗并一键 `tab.new` 拉起 **Claude Code / Codex / Antigravity** 终端、`pane.focus` 瞬移阻塞终端、`pickFiles` 实机截图归档、GPUI `image()` 原生缩略图与大图审阅打回/盖章通关。
+**Lumi Board** separates personal AI task orchestration into two lightweight, native surfaces sharing a single local-first `~/.lumi/` source of truth — with **built-in bilingual UI (`English` default + one-click switch to `简体中文`)**:
+
+1. **🎀 Standalone Chika Fujiwara macOS Desktop Pet (`apps/pet` -> `LumiPet.app`)**
+   - **Pixel-Accurate Click-Through Transparency**: Built on Swift 6 `NSPanel (.nonactivatingPanel)` with a 30Hz global `NSEvent.mouseLocation` hit-box engine. Transparent pixels pass 100% of clicks through to your IDE; hovering Chika smoothly blooms an **iOS 26 Liquid Glass 6-action radial dock**.
+   - **120Hz Continuous Damped-Spring Physics**: Zero DOM-remount animation snaps. Features dual-harmonic breathing, cursor gaze/lean parallax, pendulum inertia when dragged across your screen, soft landing bounce, 5-pose smooth cross-dissolve, **Chika Dance**, headpat affinity (`♡`), Ramen Coin (`🍜`) feeding, Rock-Paper-Scissors mini-game, card-linked **25m Pomodoro timer**, and a 1-second floating Idea capture bubble.
+2. **📋 Zero-Daemon Native Herdr GPUI Kanban Plugin (`integrations/herdr/mods/lumi-board`)**
+   - Runs natively inside [Herdr](https://herdr.dev)'s Rust **GPUI** engine (`gpui-kit`) with zero background web server required (`watchFolder("~/.lumi/cards")` + `lumi` CLI).
+   - **Real Live Agent Discovery**: Automatically detects live coding agents (`agents()` OSC 7501 status for **Claude Code**, **Codex**, **Antigravity**) running in your Herdr terminals — click to focus (`pane.focus`) or `+ Track` to bind any live terminal session directly into `TODO`.
+   - **Native GPUI Springs & E2E Visual Gate**: Sliding iOS segmented filter pill (`.spring("left")`), focus-expanding quick idea input, native GPUI screenshot thumbnails (`image()`), lightbox inspection, and one-click `中文 / EN` language toggle.
 
 ---
 
-## 2. 快速上手 (Quick Start)
+## 2. Quick Start
 
 ```bash
-# 1. 克隆并安装依赖（基于 Bun 单体工作区）
+# 1. Clone and install dependencies (Bun workspace)
 git clone https://github.com/Panda-F/lumi-board.git
 cd lumi-board
 bun install
 
-# 2. 编译并启动独立 macOS 千花桌宠 (LumiPet.app)
+# 2. Build & launch the standalone macOS Chika Desktop Pet (LumiPet.app)
 bun run build:pet
 bun run pet
 
-# 3. 一键安装 Herdr 原生 GPUI 看板插件 + 注册 Codex / AGY / OpenClaw MCP & Skill
+# 3. Install the native Herdr GPUI Kanban plugin + register MCP & Skills for Codex / AGY / OpenClaw
 bun run lumi setup
 bun run lumi herdr install
 bun run lumi herdr open
 ```
 
-### 常用 `lumi` CLI 命令
+### `lumi` CLI Reference
 
 ```bash
-lumi pet                                                    # 启动独立 macOS 千花桌宠 (LumiPet.app)
-lumi herdr open                                             # 在 Herdr 中打开或聚焦「Lumi 看板」标签页
-lumi ls                                                     # 终端查看四列实时状态与统计 (--json 输出结构化数据)
-lumi idea "支持自动截取失败测试帧" --source "千花桌宠"       # 秒记灵感进第一列 (~/.lumi/cards/*.md)
-lumi spec LUMI-107 --spec "..." --agent codex               # 补充技术方案晋升至 TODO
-lumi progress LUMI-107 --state building --pane t4           # 同步施工状态与 Herdr 终端 ID
-lumi verify LUMI-107 --media ./e2e-shot.png --caption "..." # 强制归档视觉证据并进入待检验
-lumi approve LUMI-107                                       # 人类终审盖章，铸造编号铭牌入驻荣誉墙（桌宠同步奖励拉面币！）
+lumi pet                                                     # Launch standalone macOS Chika Desktop Pet
+lumi herdr open                                              # Open or focus Lumi Board tab inside Herdr
+lumi lang [en|zh|toggle]                                     # Switch UI language between English (default) & 简体中文
+lumi ls                                                      # List real cards across all 4 columns (--json supported)
+lumi idea "Add Homebrew Cask release workflow"               # Capture an idea into Column 1 (~/.lumi/cards/*.md)
+lumi spec LUMI-101 --spec "..." --agent codex --pane t1      # Add technical spec & promote to TODO
+lumi progress LUMI-101 --state building --pane t1            # Sync live agent state & Herdr terminal ID
+lumi verify LUMI-101 --media ./e2e-shot.png --caption "..."  # Archive real E2E screenshot/video & move to Verify
+lumi approve LUMI-101                                        # Human sign-off -> Done (rewards Chika with Ramen Coins!)
+lumi rm LUMI-101                                             # Delete a card (or `lumi clear --yes` to empty board)
 ```
 
 ---
 
-## 3. 核心四列闭环与协议守卫
+## 3. Sacred Four-Column Lifecycle & Protocol Guards
 
-| 泳道 | 卡片形态与交互重心 | 协议级硬性守卫 (`@lumi-board/schema`) |
+| Column | Purpose & Native Interaction | Schema-Enforced Guard (`@lumi-board/schema`) |
 | :--- | :--- | :--- |
-| **1. 想法 (`Idea`)** | 极简标题 + 标签（支持桌宠 💡 气泡秒记、Herdr 顶栏秒记，点击 `立项 →` 呼出 Spec 孵化弹窗）。 | 未补充技术方案（Spec）禁止直接进入施工列 (`SPEC_REQUIRED`)。 |
-| **2. TODO (`Spec & Active`)** | 实时对齐 Herdr `agents()` OSC 7501 状态染色（`待开工` / `施工中` / `待确认`），点击 `⌘ t4` 直跳终端或 `▶ 派单终端`。 | 支持 `pickFiles` 选图直传提测；终端阻塞时桌宠千花主动提醒。 |
-| **3. 待检验 (`E2E Verify`)** | 原生展示端到端实机截图 / 视频 QuickLook 封面帧，支持大图 Lightbox 审阅与填写原因一键打回返工。 | **Proof-of-Work 硬门禁**：无实机截图或录屏直接拦截 (`E2E_VISUAL_PROOF_REQUIRED`)。 |
-| **4. 已完成 (`Hall of Fame`)** | 典藏交付铭牌 `EDITION #001`（自动编号、耗时统计、封面快照），触发千花桌宠礼花与 `+2 🍜` 拉面币奖励。 | **人类终审权**：禁止 Agent 自行通关 (`HUMAN_SIGNOFF_REQUIRED`)。 |
+| **1. `Idea`** | Frictionless spark capture from Herdr's top bar, Chika Pet's `💡` bubble, or MCP (`lumi_capture_idea`). Click `Spec →` to draft a plan & launch an agent terminal. | Cannot jump to `TODO` without a technical spec (`SPEC_REQUIRED`). |
+| **2. `TODO`** | Live specs & active Herdr agent sessions (`Ready` / `Active` / `Blocked`) colored by real-time OSC 7501 status. Click `⌘ t1` to focus the live terminal pane. | Supports native `pickFiles` E2E upload; blocked terminals trigger gentle Chika Pet nudges. |
+| **3. `Verify`** | Displays real E2E screenshots (or macOS QuickLook video cover frames) natively in GPUI. Open the lightbox to inspect or send back with rework notes. | **Visual Proof-of-Work Gate**: Rejects transitions without real image/video evidence (`E2E_VISUAL_PROOF_REQUIRED`). |
+| **4. `Done`** | Verified Hall of Fame `EDITION #001` plaques. Approving a card triggers confetti + `+50 XP / +2 🍜` Ramen Coins on your desktop Chika Pet. | **Human Sign-off Only**: Agents cannot self-approve into `Done` (`HUMAN_SIGNOFF_REQUIRED`). |
 
 ---
 
-## 4. 藤原千花（Lumi）五态立绘设定集
+## 4. Canonical Chika Fujiwara 5-State Sprite Sheet
 
-严格遵从秀知院学园学生会书记设定（浅樱粉色 `#FADCE6` 齐刘海长直发、正中哑光黑蝴蝶结、黑白水手服制服），无闪烁 RGBA 预解码切换：
+Faithfully modeled after Chika Fujiwara (`#FADCE6` pale sakura hair, centered matte black ribbon bow, Shuchiin sailor uniform) with pre-decoded zero-flicker RGBA layers:
 
 <div align="center">
-  <img src="./assets/mascot/lumi-states-sheet.png" alt="Lumi Canonical Chika States" width="700" />
+  <img src="./assets/mascot/lumi-states-sheet.png" alt="Chika Fujiwara 5-State Canonical Art" width="700" />
 </div>
 
 ---
 
-## 5. 全栈包结构 (Monorepo Architecture)
+## 5. Monorepo Structure
 
 ```text
 lumi-board/
 ├── apps/
-│   └── pet/                  # @lumi-board/pet：Swift 6 AppKit 透明穿透宿主 + 120Hz 物理弹簧独立千花桌宠 (LumiPet.app)
+│   └── pet/                  # @lumi-board/pet: Swift 6 AppKit click-through host + 120Hz spring Chika Pet (LumiPet.app)
 ├── integrations/
-│   ├── herdr/                # 主力看板界面：Herdr 原生 Rust GPUI (`gpui-kit`) 四列看板插件与分屏布局
-│   └── skills/lumi-board/    # 跨平台通用 SKILL.md（Codex / Claude Code / AGY / OpenClaw）
+│   ├── herdr/                # Native Herdr Rust GPUI (`gpui-kit`) 4-column Kanban plugin & split layout
+│   └── skills/lumi-board/    # Portable SKILL.md for Codex, Claude Code, Antigravity (AGY), and OpenClaw
 ├── packages/
-│   ├── schema/               # @lumi-board/schema：Zod 数据契约与四列流转守卫
-│   ├── core/                 # @lumi-board/core：~/.lumi/cards/*.md 事实源 + 媒体库 + SQLite WAL/FTS5
-│   ├── cli/                  # @lumi-board/cli：全局 `lumi` 命令行（桌宠启动、Herdr 安装与卡片全生命周期）
-│   ├── mcp/                  # @lumi-board/mcp：官方标准 stdio MCP Server（6 大智能体工具）
-│   └── server/               # @lumi-board/server：可选本地 HTTP/WS 守护进程与 Multica 双向同步桥
-└── docs/                     # 技术架构白皮书与工业视觉/动效规范
+│   ├── schema/               # @lumi-board/schema: Zod contracts & 4-column PoW transition guards
+│   ├── core/                 # @lumi-board/core: ~/.lumi/cards/*.md source of truth + Media Vault + SQLite WAL/FTS5
+│   ├── cli/                  # @lumi-board/cli: Global `lumi` CLI (Pet launcher, Herdr installer, i18n, lifecycle)
+│   ├── mcp/                  # @lumi-board/mcp: Official stdio MCP Server (6 agent tools)
+│   └── server/               # @lumi-board/server: Optional headless REST/WS daemon & Multica bidirectional sync
+└── docs/                     # Architecture whitepaper & Apple × Meta Muse motion design specification
 ```
 
 ## 📄 License
 
-[MIT License](./LICENSE)
+Released under the [MIT License](./LICENSE).

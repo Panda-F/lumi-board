@@ -214,7 +214,6 @@ async function main(): Promise<void> {
   }
 
   const store = new LumiStore();
-  store.ensureSeeded(REPO_ROOT);
 
   if (cmd === "start") {
     const port = Number(getFlag(args, "--port") ?? 43210);
@@ -247,12 +246,15 @@ async function main(): Promise<void> {
         };
         const activeSpace =
           parsed.spaces?.find((s) => s.active) ?? parsed.spaces?.[0];
-        const found = activeSpace?.tabs?.find((t) => t.name === "Lumi 看板");
+        const found = activeSpace?.tabs?.find(
+          (t) => t.name === "Lumi Board" || t.name === "Lumi 看板",
+        );
         if (found?.id) existingTabId = found.id;
       } catch {
         // Fallback to creating a new tab
       }
 
+      const tabTitle = store.getLocale() === "zh" ? "Lumi 看板" : "Lumi Board";
       const proc = Bun.spawn(
         existingTabId
           ? [herdrAppBin, "do", "tab.select", JSON.stringify({ id: existingTabId })]
@@ -260,7 +262,7 @@ async function main(): Promise<void> {
               herdrAppBin,
               "do",
               "tab.new",
-              JSON.stringify({ name: "Lumi 看板", mod: "lumi-board" }),
+              JSON.stringify({ name: tabTitle, mod: "lumi-board" }),
             ],
         { stdout: "pipe", stderr: "pipe" },
       );
@@ -322,6 +324,7 @@ async function main(): Promise<void> {
       console.log(
         JSON.stringify({
           ok: true,
+          locale: store.getLocale(),
           dataDir: store.dataDir,
           cardsDir: store.cardsDir,
           mediaDir: store.mediaDir,
@@ -499,6 +502,51 @@ async function main(): Promise<void> {
     if (!id) process.exit(1);
     store.transitionColumn(id, "icebox", "human");
     console.log(`✓ Archived ${id} -> Icebox`);
+    return;
+  }
+
+  if (cmd === "rm" || cmd === "delete") {
+    const id = args[1];
+    if (!id) {
+      console.error("Usage: lumi rm <code|id>");
+      process.exit(1);
+    }
+    const ok = store.deleteCard(id);
+    if (!ok) {
+      console.error(`✗ Card not found: ${id}`);
+      process.exit(1);
+    }
+    console.log(`✓ Deleted ${id}`);
+    return;
+  }
+
+  if (cmd === "clear") {
+    if (!hasFlag(args, "--yes")) {
+      console.error("Usage: lumi clear --yes");
+      process.exit(1);
+    }
+    const count = store.clearAllCards();
+    console.log(`✓ Cleared ${count} cards from ${store.cardsDir}`);
+    return;
+  }
+
+  if (cmd === "lang" || cmd === "locale") {
+    const target = args[1];
+    const current = store.getLocale();
+    if (!target) {
+      console.log(current);
+      return;
+    }
+    const next: "en" | "zh" =
+      target === "toggle"
+        ? current === "en"
+          ? "zh"
+          : "en"
+        : target.startsWith("zh")
+          ? "zh"
+          : "en";
+    store.setLocale(next);
+    console.log(`✓ Switched Lumi locale -> ${next}`);
     return;
   }
 

@@ -772,133 +772,58 @@ export class LumiStore {
     return fs.existsSync(abs) ? abs : null;
   }
 
-  /**
-   * Seeds realistic initial cards + real visual screenshots on a brand-new store
-   * so out-of-the-box launch showcases all 4 columns backed by real `.md` & `.png` files.
-   */
-  public ensureSeeded(repoRootDir?: string): void {
-    if (this.listCards({ includeIcebox: true }).length > 0) return;
+  public get settingsPath(): string {
+    return path.join(this.dataDir, "settings.json");
+  }
 
-    const heroShot = repoRootDir
-      ? path.join(repoRootDir, "assets/mascot/herdr-kanban-shot.png")
-      : null;
-    const darkShot = repoRootDir
-      ? path.join(repoRootDir, "assets/mascot/lumi-pet-shot.png")
-      : null;
-
-    // 1. Seed Ideas
-    this.createIdea({
-      title: "支持语音随口提想法并由 OpenClaw 自动归档进第一列",
-      summary:
-        "散步或打游戏时在 IM 跟 Lumi 说一句脑洞，自动去重、提取标签写入 ~/.lumi/cards/。",
-      sourceNote: "via OpenClaw",
-      tags: ["openclaw", "voice"],
-    });
-    this.createIdea({
-      title: "每周日晚 21:00 自动聚合荣誉墙导出 Bento 交付周报长图",
-      summary:
-        "汇总本周通关 Edition 铭牌、平均交付耗时与协同 Agent 占比，生成高精分享卡片。",
-      sourceNote: "Shortcut N",
-      tags: ["bento", "share"],
-    });
-
-    // 2. Seed TODOs (ready, building, blocked)
-    const todoBuilding = this.createIdea({
-      title: "实现 Multica Issue 状态流与本地 SQLite 增量双向镜像",
-      summary:
-        "连接 Multica REST/WS 接口，将指派给自己的 Issue 自动映射进 TODO，打回时同步附带截图评论。",
-      sourceNote: "Multica Bridge",
-      tags: ["multica", "sync"],
-    });
-    this.draftSpec(todoBuilding.id, {
-      specMarkdown:
-        "1. 通过 `/api/v1/multica/sync` 拉取远端 Issues 并建立 `externalSync.multica` 锚点。\n2. 第一列想法保持本地私密，仅同步 TODO / 待检验 / 已完成。\n3. 实机验证双向状态对齐零冲突。",
-      checklist: [
-        "Multica API 鉴权与增量拉取",
-        "第一列隐私隔离策略",
-        "端到端双向状态回归截图",
-      ],
-      todoState: "building",
-      assignee: { provider: "codex", displayName: "Codex 6.2" },
-      workspace: { branch: "feat/multica-bridge", herdrTerminalId: "t4" },
-    });
-
-    const todoBlocked = this.createIdea({
-      title: "Playwright 失败用例自动截取最后一帧挂入卡片阻塞说明",
-      summary: "免去手动翻找 test-results 目录，直接在卡片内定位视觉回归位置。",
-      sourceNote: "Agent Hook",
-      tags: ["playwright", "e2e"],
-    });
-    this.draftSpec(todoBlocked.id, {
-      specMarkdown:
-        "1. 解析 Playwright JSON reporter 失败附件路径。\n2. 调用 `lumi progress --state blocked` 自动更新卡片。",
-      checklist: ["解析失败附件路径", "挂载截图至卡片详情"],
-      todoState: "blocked",
-      assignee: { provider: "claude", displayName: "Claude Code" },
-      workspace: { branch: "feat/pw-hook", herdrTerminalId: "t7" },
-    });
-    this.updateCard(todoBlocked.id, {
-      blockedReason: "需确认是否同时归档 .zip trace 文件还是仅保留失败帧 PNG",
-    });
-
-    // 3. Seed Verify card with REAL Retina screenshot evidence on disk!
-    const verifyCard = this.createIdea({
-      title: "Herdr 原生 GPUI 分屏看板与 OSC 7501 终端一键聚焦",
-      summary:
-        "完成 gpui-kit 四列渲染与守护进程实时同步，点击卡片即可聚焦对应 Agent 终端窗格。",
-      sourceNote: "Herdr GPUI",
-      tags: ["herdr", "gpui"],
-    });
-    this.draftSpec(verifyCard.id, {
-      specMarkdown:
-        "1. 使用 `gpui-kit` 实现 `mods/lumi-board/main.js`。\n2. 通过 `herdr-app check` 零报错验证。\n3. 绑定 `pane.focus` 与 `tab.new` 原地派单能力。",
-      checklist: [
-        "herdr-app check 零警告通过",
-        "OSC 7501 阻塞与施工状态实时染色",
-        "点击卡片瞬间切换终端窗格焦点",
-      ],
-      todoState: "building",
-      assignee: { provider: "agy", displayName: "Antigravity" },
-      workspace: { branch: "feat/herdr-gpui-mod", herdrTerminalId: "t2" },
-    });
-    if (darkShot && fs.existsSync(darkShot)) {
-      this.attachEvidenceFromFile(verifyCard.id, {
-        filePath: darkShot,
-        caption: "Obsidian 深色主题下四列看板与终端联动实机 2x Retina 截图",
-        reproduceCommand: "herdr-app check integrations/herdr/mods/lumi-board",
-        capturedBy: "agy",
-      });
-      this.transitionColumn(verifyCard.id, "verify", "agent");
+  public getLocale(): "en" | "zh" {
+    try {
+      if (fs.existsSync(this.settingsPath)) {
+        const raw = JSON.parse(fs.readFileSync(this.settingsPath, "utf8")) as {
+          locale?: string;
+        };
+        if (raw.locale === "zh") return "zh";
+      }
+    } catch {
+      // Fallback to English default
     }
+    return "en";
+  }
 
-    // 4. Seed Verified Hall of Fame card with REAL Retina screenshot evidence!
-    const doneCard = this.createIdea({
-      title: "双模本地存储引擎：Markdown Frontmatter + SQLite FTS5 索引",
-      summary: "兼顾纯文本 Git 可版本化主权与毫秒级全文检索、多端实时推送。",
-      sourceNote: "Core Engine",
-      tags: ["sqlite", "markdown", "local-first"],
-    });
-    this.draftSpec(doneCard.id, {
-      specMarkdown:
-        "1. `~/.lumi/cards/*.md` 作为唯一事实源。\n2. SQLite WAL + FTS5 派生索引自动同步。\n3. 严格执行 `validateColumnTransition` 四列状态守卫。",
-      checklist: [
-        "Markdown 与 Frontmatter 双向无损读写",
-        "SQLite FTS5 毫秒级检索",
-        "无视觉证据禁止进入待检验列",
-      ],
-      todoState: "building",
-      assignee: { provider: "claude", displayName: "Claude Code" },
-      workspace: { branch: "feat/core-dual-storage" },
-    });
-    if (heroShot && fs.existsSync(heroShot)) {
-      this.attachEvidenceFromFile(doneCard.id, {
-        filePath: heroShot,
-        caption: "Studio Alabaster 浅色模式实机渲染与四列状态验证通过",
-        reproduceCommand: "bun test",
-        capturedBy: "claude",
-      });
-      this.transitionColumn(doneCard.id, "verify", "agent");
-      this.transitionColumn(doneCard.id, "done", "human");
+  public setLocale(locale: "en" | "zh"): "en" | "zh" {
+    let existing: Record<string, unknown> = {};
+    try {
+      if (fs.existsSync(this.settingsPath)) {
+        existing = JSON.parse(fs.readFileSync(this.settingsPath, "utf8")) as Record<
+          string,
+          unknown
+        >;
+      }
+    } catch {
+      existing = {};
     }
+    existing.locale = locale;
+    fs.writeFileSync(
+      this.settingsPath,
+      JSON.stringify(existing, null, 2) + "\n",
+      "utf8",
+    );
+    // Touch cardsDir mtime so Herdr watchFolder() and LumiPetHost immediately reload locale
+    try {
+      const now = new Date();
+      fs.utimesSync(this.cardsDir, now, now);
+    } catch {
+      // Ignore if cardsDir cannot be touched
+    }
+    return locale;
+  }
+
+  public clearAllCards(): number {
+    const all = this.listCards({ includeIcebox: true });
+    let deleted = 0;
+    for (const c of all) {
+      if (this.deleteCard(c.id)) deleted++;
+    }
+    return deleted;
   }
 }

@@ -88,6 +88,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     private var mouseTimer: Timer?
     private var watchTimer: Timer?
     private var lastCardsMtime: Date?
+    private var lastSettingsMtime: Date?
+    private var currentLocale: String = "en"
     private var isDragging = false
     private var lastHoverSent = false
     private var hoverExitWorkItem: DispatchWorkItem?
@@ -176,33 +178,73 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     private func setupStatusBar() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.title = "🎀"
+        rebuildStatusMenu()
+    }
 
+    private func rebuildStatusMenu() {
+        let isZh = (currentLocale == "zh")
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "显示 / 隐藏千花桌宠", action: #selector(toggleVisibility), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "在 Herdr 打开 Lumi 看板", action: #selector(openHerdrBoard), keyEquivalent: "b"))
+        menu.addItem(NSMenuItem(
+            title: isZh ? "显示 / 隐藏千花桌宠" : "Show / Hide Chika Pet",
+            action: #selector(toggleVisibility),
+            keyEquivalent: ""
+        ))
+        menu.addItem(NSMenuItem(
+            title: isZh ? "在 Herdr 打开 Lumi 看板" : "Open Lumi Board in Herdr",
+            action: #selector(openHerdrBoard),
+            keyEquivalent: "b"
+        ))
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "💡 快速记一条想法", action: #selector(menuQuickIdea), keyEquivalent: "n"))
-        menu.addItem(NSMenuItem(title: "🍅 开启 25 分钟番茄钟", action: #selector(menuPomodoro), keyEquivalent: "p"))
-        menu.addItem(NSMenuItem(title: "♪ 跳一段书记舞", action: #selector(menuDance), keyEquivalent: "d"))
+        menu.addItem(NSMenuItem(
+            title: isZh ? "💡 快速记一条想法" : "💡 Quick Capture Idea",
+            action: #selector(menuQuickIdea),
+            keyEquivalent: "n"
+        ))
+        menu.addItem(NSMenuItem(
+            title: isZh ? "🍅 开启 25 分钟番茄钟" : "🍅 Start 25m Pomodoro",
+            action: #selector(menuPomodoro),
+            keyEquivalent: "p"
+        ))
+        menu.addItem(NSMenuItem(
+            title: isZh ? "♪ 跳一段书记舞" : "♪ Chika Dance",
+            action: #selector(menuDance),
+            keyEquivalent: "d"
+        ))
         menu.addItem(NSMenuItem.separator())
 
         let scaleMenu = NSMenu()
-        for (title, tag) in [("紧凑 (85%)", 85), ("标准 (100%)", 100), ("大号 (115%)", 115)] {
+        let scaleOptions: [(String, Int)] = isZh
+            ? [("紧凑 (85%)", 85), ("标准 (100%)", 100), ("大号 (115%)", 115)]
+            : [("Compact (85%)", 85), ("Default (100%)", 100), ("Large (115%)", 115)]
+        for (title, tag) in scaleOptions {
             let item = NSMenuItem(title: title, action: #selector(changeScale(_:)), keyEquivalent: "")
             item.tag = tag
             scaleMenu.addItem(item)
         }
-        let scaleRoot = NSMenuItem(title: "桌宠尺寸", action: nil, keyEquivalent: "")
+        let scaleRoot = NSMenuItem(title: isZh ? "桌宠尺寸" : "Pet Size", action: nil, keyEquivalent: "")
         scaleRoot.submenu = scaleMenu
         menu.addItem(scaleRoot)
 
-        menu.addItem(NSMenuItem(title: "重置位置到屏幕右下角", action: #selector(resetPosition), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(
+            title: isZh ? "🌐 切换为 English" : "🌐 Switch to 简体中文",
+            action: #selector(toggleLanguage),
+            keyEquivalent: "l"
+        ))
+        menu.addItem(NSMenuItem(
+            title: isZh ? "重置位置到屏幕右下角" : "Reset Position to Bottom-Right",
+            action: #selector(resetPosition),
+            keyEquivalent: ""
+        ))
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "退出千花桌宠", action: #selector(quitApp), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(
+            title: isZh ? "退出千花桌宠" : "Quit Chika Pet",
+            action: #selector(quitApp),
+            keyEquivalent: "q"
+        ))
 
         for item in menu.items { item.target = self }
         for item in scaleMenu.items { item.target = self }
-        statusItem.menu = menu
+        statusItem?.menu = menu
     }
 
     private func defaultBottomRightOrigin() -> NSPoint {
@@ -318,10 +360,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     private func syncBoardSnapshot(force: Bool) {
         let cardsDir = (lumiHome as NSString).appendingPathComponent("cards")
-        if !force, let attrs = try? FileManager.default.attributesOfItem(atPath: cardsDir),
-           let mtime = attrs[.modificationDate] as? Date {
-            if lastCardsMtime == mtime { return }
-            lastCardsMtime = mtime
+        let settingsFile = (lumiHome as NSString).appendingPathComponent("settings.json")
+        if !force {
+            let cMtime = (try? FileManager.default.attributesOfItem(atPath: cardsDir))?[.modificationDate] as? Date
+            let sMtime = (try? FileManager.default.attributesOfItem(atPath: settingsFile))?[.modificationDate] as? Date
+            if cMtime == lastCardsMtime && sMtime == lastSettingsMtime { return }
+            lastCardsMtime = cMtime
+            lastSettingsMtime = sMtime
         }
 
         DispatchQueue.global(qos: .utility).async { [weak self] in
@@ -333,12 +378,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
 
             let cards = (jsonObj["cards"] as? [[String: Any]]) ?? []
+            let locale = (jsonObj["locale"] as? String) == "zh" ? "zh" : "en"
             let todoCards = cards.filter { ($0["column"] as? String) == "todo" }
             let topTodoTitle = (todoCards.first?["title"] as? String) ?? ""
             let blockedCount = todoCards.filter { ($0["todoState"] as? String) == "blocked" }.count
 
             var payload: [String: Any] = [
                 "type": "boardSync",
+                "locale": locale,
                 "topTodoTitle": topTodoTitle,
                 "blockedCount": blockedCount
             ]
@@ -347,6 +394,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
+                if self.currentLocale != locale {
+                    self.currentLocale = locale
+                    self.rebuildStatusMenu()
+                }
                 payload["petState"] = [
                     "xp": self.petState.xp,
                     "affinity": self.petState.affinity,
@@ -466,6 +517,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         case "openHerdrBoard":
             openHerdrBoard()
 
+        case "toggleLanguage":
+            toggleLanguage()
+
         case "reward":
             let xpD = (body["xpDelta"] as? Int) ?? 0
             let rmD = (body["ramenDelta"] as? Int) ?? 0
@@ -492,6 +546,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc private func openHerdrBoard() {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             _ = self?.runLumiCommand(["herdr", "open"])
+        }
+    }
+
+    @objc private func toggleLanguage() {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            _ = self?.runLumiCommand(["lang", "toggle"])
+            self?.syncBoardSnapshot(force: true)
         }
     }
 
